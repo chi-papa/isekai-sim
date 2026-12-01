@@ -51,6 +51,19 @@
     <div class="affinity-tag" id="ui-affinity">相性: 普通 (x1.00)</div>
   </section>
 
+  <!-- 地形バー（20種アイコン対応） -->
+  <section class="terrain-bar">
+    <div class="terrain-icon" id="ui-terrain-icon"></div>
+    <div class="terrain-info">
+      <div class="terrain-head">
+        <span class="terrain-label">現在地</span>
+        <b id="ui-terrain-name">-</b>
+      </div>
+      <div class="terrain-desc" id="ui-terrain-desc">各地を巡りながら暮らしている</div>
+    </div>
+    <div class="terrain-mod" id="ui-terrain-mod">補正なし</div>
+  </section>
+
   <!-- 第2段階：戦力・魔王脅威度・神力 -->
   <section class="world-bar">
     <div class="w-stat"><span>戦力</span><b id="ui-power">10</b></div>
@@ -100,6 +113,7 @@
 <script src="js/plugins/storage.js"></script>
 
 <!-- 第2段階プラグイン -->
+<script src="js/plugins/terrain.js"></script>
 <script src="js/plugins/strategy.js"></script>
 <script src="js/plugins/guild.js"></script>
 <script src="js/plugins/combat.js"></script>
