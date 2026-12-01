@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>異世界転生ガチャ × 放置観察シミュレーション</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>異世界転生観察録</h1>
+    <div class="header-actions">
+      <button id="btn-save">保存</button>
+      <button id="btn-reset">初期化</button>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="char-box" id="char-box">
+      <span class="rarity-badge rarity-N" id="ui-rarity">N</span>
+      <div id="char-canvas"></div>
+    </div>
+    <div class="status-panel">
+      <div class="char-name-row">
+        <div class="char-name" id="ui-name">未転生</div>
+        <div class="age-tag" id="ui-age">0歳</div>
+      </div>
+      <div class="meta-grid">
+        <div class="chip"><span>国</span><b id="ui-country">-</b></div>
+        <div class="chip"><span>種族</span><b id="ui-race">-</b></div>
+        <div class="chip"><span>職業</span><b id="ui-job">-</b></div>
+        <div class="chip"><span>段階</span><b id="ui-stage">-</b></div>
+      </div>
+      <div class="cheat-box">
+        <div class="cheat-title" id="ui-cheat">チート能力: なし</div>
+        <div class="cheat-desc" id="ui-cheat-desc">ガチャを回して異世界へ転生しよう</div>
+      </div>
+      <div class="bar-wrap">
+        <span>寿命</span>
+        <div class="bar-bg"><div class="bar-fill" id="ui-life-bar" style="width:0%"></div></div>
+        <span id="ui-lifespan">?歳</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sub-bar">
+    <div class="money">所持金: <span id="ui-money">0</span> G</div>
+    <div class="affinity-tag" id="ui-affinity">相性補正: x1.00</div>
+  </section>
+
+  <main class="log-container" id="ui-log"></main>
+
+  <footer class="controls">
+    <button class="gold" id="btn-gacha">転生ガチャ</button>
+    <button id="btn-toggle">停止</button>
+    <button class="speed-btn active" data-speed="1">1x</button>
+    <button class="speed-btn" data-speed="2">2x</button>
+    <button class="speed-btn" data-speed="5">5x</button>
+  </footer>
+</div>
+<div class="toast" id="ui-toast"></div>
+
+<!-- コア＆データ -->
+<script src="js/kernel.js"></script>
+<script src="js/data.js"></script>
+
+<!-- プラグイン群（第2段階以降はここに1行追加するだけ） -->
+<script src="js/plugins/character.js"></script>
+<script src="js/plugins/gacha.js"></script>
+<script src="js/plugins/affinity.js"></script>
+<script src="js/plugins/lifecycle.js"></script>
+<script src="js/plugins/economy.js"></script>
+<script src="js/plugins/event-log.js"></script>
+<script src="js/plugins/idle.js"></script>
+<script src="js/plugins/storage.js"></script>
+<script src="js/plugins/ui.js"></script>
+
+<!-- 起動 -->
+<script src="js/main.js"></script>
+</body>
+</html>
