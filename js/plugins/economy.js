@@ -19,12 +19,17 @@
       k.on('life:aged', ({ age }) => {
         const job = DATA.jobs.find(j => j.id === state.jobId);
         if (!job) return;
+
         const affReq = {};
         k.emit('affinity:query', affReq);
         const mult = affReq.result ? affReq.result.multiplier : 1.0;
 
+        const stReq = {};
+        k.emit('strategy:query', stReq);
+        const stMod = stReq.result ? (stReq.result.incomeMod || 1.0) : 1.0;
+
         const ageFactor = age < 16 ? 0.25 : age >= 60 ? 0.65 : 1.0;
-        const earned = Math.round(job.baseIncome * mult * ageFactor);
+        const earned = Math.round(job.baseIncome * mult * stMod * ageFactor);
         state.money = Math.max(0, state.money + earned);
         k.emit('economy:updated', { ...state, lastEarned: earned });
       });
@@ -42,6 +47,10 @@
         state.jobId = nextJob.id;
         k.emit('job:changed', { prevJobId: prevJob ? prevJob.id : null, jobId: nextJob.id, job: nextJob, age });
         k.emit('economy:updated', { ...state });
+      });
+
+      k.on('economy:query', (req) => {
+        req.result = { ...state };
       });
 
       k.on('save:collect', ({ data }) => {
