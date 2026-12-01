@@ -23,6 +23,10 @@
         lifespan: $('ui-lifespan'),
         money: $('ui-money'),
         affinity: $('ui-affinity'),
+        terrainIcon: $('ui-terrain-icon'),
+        terrainName: $('ui-terrain-name'),
+        terrainDesc: $('ui-terrain-desc'),
+        terrainMod: $('ui-terrain-mod'),
         power: $('ui-power'),
         wins: $('ui-wins'),
         demon: $('ui-demon'),
@@ -41,6 +45,10 @@
       };
 
       let toastTimer = null;
+      let jumpTimer = null;
+      let isPaused = false;
+      let latestLife = null;
+
       function showToast(msg) {
         els.toast.textContent = msg;
         els.toast.classList.add('show');
@@ -56,7 +64,25 @@
         els.log.scrollTop = els.log.scrollHeight;
       }
 
-      // 戦略ボタン＆奇跡ボタンをデータ定義から動的生成
+      function redrawCharacter(overrideMode) {
+        if (!latestLife || !latestLife.person) return;
+        const mode = !latestLife.alive
+          ? 'idle'
+          : overrideMode || (isPaused ? 'idle' : 'walk');
+
+        k.emit('character:draw', {
+          spec: { ...latestLife.person.spec, mode },
+          target: els.charCanvas
+        });
+      }
+
+      function triggerJump() {
+        if (!latestLife || !latestLife.alive) return;
+        redrawCharacter('jump');
+        clearTimeout(jumpTimer);
+        jumpTimer = setTimeout(() => redrawCharacter(), 1300);
+      }
+
       function buildDrawerButtons() {
         els.strategyList.innerHTML = '';
         for (const st of DATA.strategies) {
@@ -101,8 +127,11 @@
       });
 
       // 第1段階イベント購読
-      k.on('life:updated', ({ age, lifespan, stage, alive, person }) => {
+      k.on('life:updated', (lifeState) => {
+        const { age, lifespan, stage, alive, person } = lifeState;
         if (!person) return;
+        latestLife = lifeState;
+
         const country = DATA.countries.find(c => c.id === person.countryId);
         const race = DATA.races.find(r => r.id === person.raceId);
         const job = DATA.jobs.find(j => j.id === person.jobId);
@@ -127,7 +156,7 @@
         els.lifespan.textContent = `${lifespan}歳`;
         els.charBox.classList.toggle('dead', !alive);
 
-        k.emit('character:draw', { spec: person.spec, target: els.charCanvas });
+        redrawCharacter();
       });
 
       k.on('economy:updated', ({ money }) => {
@@ -136,6 +165,25 @@
 
       k.on('affinity:updated', ({ multiplier, label }) => {
         els.affinity.textContent = `相性: ${label} (x${multiplier.toFixed(2)})`;
+      });
+
+      // 地形イベント購読
+      k.on('terrain:updated', ({ terrain }) => {
+        if (!terrain) return;
+        els.terrainIcon.innerHTML = terrain.svg || '';
+        els.terrainName.textContent = terrain.name;
+        els.terrainDesc.textContent = terrain.desc;
+
+        const mods = [];
+        if (terrain.incomeMod && terrain.incomeMod !== 1) {
+          const pct = Math.round((terrain.incomeMod - 1) * 100);
+          mods.push(`収入${pct > 0 ? '+' : ''}${pct}%`);
+        }
+        if (terrain.powerMod && terrain.powerMod !== 1) {
+          const pct = Math.round((terrain.powerMod - 1) * 100);
+          mods.push(`戦力${pct > 0 ? '+' : ''}${pct}%`);
+        }
+        els.terrainMod.textContent = mods.length ? mods.join(' / ') : '補正なし';
       });
 
       // 第2段階イベント購読
@@ -172,6 +220,9 @@
 
       k.on('log:added', ({ entry }) => {
         renderLogItem(entry);
+        if (['born', 'good', 'major', 'combat', 'boss', 'god'].includes(entry.type)) {
+          triggerJump();
+        }
       });
 
       k.on('log:restored', ({ logs }) => {
@@ -180,11 +231,13 @@
       });
 
       k.on('idle:stateChanged', ({ speed, paused }) => {
+        isPaused = paused;
         els.btnToggle.textContent = paused ? '再開' : '停止';
         els.btnToggle.classList.toggle('primary', paused);
         els.speedBtns.forEach(btn => {
           btn.classList.toggle('active', Number(btn.dataset.speed) === speed);
         });
+        redrawCharacter();
       });
 
       k.on('ui:toast', ({ message }) => showToast(message));
