@@ -32,6 +32,13 @@
         k.emit('life:updated', { ...state });
       });
 
+      k.on('life:kill', ({ cause }) => {
+        if (!state.alive) return;
+        state.alive = false;
+        k.emit('life:updated', { ...state });
+        k.emit('life:died', { age: state.age, cause: cause || '不慮の事故', person: state.person });
+      });
+
       k.on('job:changed', ({ jobId }) => {
         if (!state.person) return;
         state.person.jobId = jobId;
