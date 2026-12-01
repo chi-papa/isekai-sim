@@ -1,0 +1,2 @@
+# isekai-sim
+initial update
