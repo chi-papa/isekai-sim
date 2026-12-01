@@ -3,7 +3,7 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_sim_save_v1';
+      const KEY = 'isekai_sim_save_v2';
 
       k.on('save:request', (opts = {}) => {
         const payload = { data: {} };
