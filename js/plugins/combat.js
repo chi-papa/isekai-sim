@@ -27,15 +27,18 @@
         k.emit('guild:query', guildReq);
         const guildBonus = guildReq.result ? guildReq.result.bonusPower : 0;
 
+        const trReq = {};
+        k.emit('terrain:query', trReq);
+        const trMod = trReq.result ? (trReq.result.powerMod || 1.0) : 1.0;
+
         const ageFactor = life.age < 16 ? 0.45 : life.age >= 60 ? 0.78 : 1.0;
         const base = (job?.basePower || 10) * (race?.powerMod || 1) * (cheat?.powerMod || 1);
-        state.power = Math.max(5, Math.round((base + state.bonusPower + guildBonus) * ageFactor));
+        state.power = Math.max(5, Math.round((base + state.bonusPower + guildBonus) * trMod * ageFactor));
         k.emit('combat:updated', { ...state });
       }
 
       function fightMonster(age, forced = false) {
         recalcPower();
-        // 現在の戦力に近いモンスターを選出
         const sorted = [...DATA.monsters].sort((a, b) => a.power - b.power);
         const maxIdx = Math.min(sorted.length - 1, Math.floor(state.power / 35) + (forced ? 2 : 1));
         const minIdx = Math.max(0, maxIdx - 2);
@@ -60,7 +63,6 @@
           k.emit('economy:addMoney', { amount: -lossMoney });
           recalcPower();
 
-          // 戦力差が2.2倍以上で低確率戦死
           if (monster.power > state.power * 2.2 && Math.random() < 0.28) {
             k.emit('log:push', {
               age,
@@ -86,6 +88,7 @@
 
       k.on('job:changed', () => recalcPower());
       k.on('guild:updated', () => recalcPower());
+      k.on('terrain:updated', () => recalcPower());
 
       k.on('combat:train', ({ amount }) => {
         state.bonusPower += Math.max(0, Math.round(amount));
@@ -101,13 +104,11 @@
         k.emit('strategy:query', stReq);
         const st = stReq.result || { combatRate: 0.2, trainGain: 1 };
 
-        // 方針に応じた鍛錬成長
         if (st.trainGain > 0) {
           state.bonusPower += st.trainGain;
         }
         recalcPower();
 
-        // 12歳以上でモンスター遭遇判定
         if (age >= 12 && Math.random() < st.combatRate) {
           fightMonster(age, false);
         }
