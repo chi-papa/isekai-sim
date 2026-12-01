@@ -19,6 +19,7 @@
   <section class="stage">
     <div class="char-box" id="char-box">
       <span class="rarity-badge rarity-N" id="ui-rarity">N</span>
+      <span class="rank-badge" id="ui-guild-rank">未登録</span>
       <div id="char-canvas"></div>
     </div>
     <div class="status-panel">
@@ -44,15 +45,38 @@
     </div>
   </section>
 
+  <!-- 第1段階：所持金・相性 -->
   <section class="sub-bar">
     <div class="money">所持金: <span id="ui-money">0</span> G</div>
-    <div class="affinity-tag" id="ui-affinity">相性補正: x1.00</div>
+    <div class="affinity-tag" id="ui-affinity">相性: 普通 (x1.00)</div>
   </section>
 
+  <!-- 第2段階：戦力・魔王脅威度・神力 -->
+  <section class="world-bar">
+    <div class="w-stat"><span>戦力</span><b id="ui-power">10</b></div>
+    <div class="w-stat"><span>討伐</span><b id="ui-wins">0</b></div>
+    <div class="w-stat danger"><span>魔王軍</span><b id="ui-demon">0%</b></div>
+    <div class="w-stat god"><span>神力</span><b id="ui-faith">30</b></div>
+  </section>
+
+  <!-- イベントログ -->
   <main class="log-container" id="ui-log"></main>
 
+  <!-- 第2段階：戦略＆神の介入ドロワー -->
+  <section class="drawer" id="ui-drawer">
+    <div class="drawer-section">
+      <div class="drawer-title">生き方方針（戦略）</div>
+      <div class="strategy-grid" id="ui-strategy-list"></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-title">神の介入（奇跡を起こす）</div>
+      <div class="miracle-grid" id="ui-miracle-list"></div>
+    </div>
+  </section>
+
   <footer class="controls">
-    <button class="gold" id="btn-gacha">転生ガチャ</button>
+    <button class="gold" id="btn-gacha">転生</button>
+    <button class="primary" id="btn-drawer">介入・方針</button>
     <button id="btn-toggle">停止</button>
     <button class="speed-btn active" data-speed="1">1x</button>
     <button class="speed-btn" data-speed="2">2x</button>
@@ -65,7 +89,7 @@
 <script src="js/kernel.js"></script>
 <script src="js/data.js"></script>
 
-<!-- プラグイン群（第2段階以降はここに1行追加するだけ） -->
+<!-- 第1段階プラグイン -->
 <script src="js/plugins/character.js"></script>
 <script src="js/plugins/gacha.js"></script>
 <script src="js/plugins/affinity.js"></script>
@@ -74,9 +98,17 @@
 <script src="js/plugins/event-log.js"></script>
 <script src="js/plugins/idle.js"></script>
 <script src="js/plugins/storage.js"></script>
-<script src="js/plugins/ui.js"></script>
 
-<!-- 起動 -->
+<!-- 第2段階プラグイン -->
+<script src="js/plugins/strategy.js"></script>
+<script src="js/plugins/guild.js"></script>
+<script src="js/plugins/combat.js"></script>
+<script src="js/plugins/genius.js"></script>
+<script src="js/plugins/demon-lord.js"></script>
+<script src="js/plugins/god.js"></script>
+
+<!-- UI＆起動 -->
+<script src="js/plugins/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
