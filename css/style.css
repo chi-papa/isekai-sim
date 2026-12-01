@@ -1,0 +1,525 @@
+:root {
+  --bg: #13111c;
+  --panel: #1e1a2e;
+  --panel-2: #28233d;
+  --border: #3a3258;
+  --text: #ece9f8;
+  --muted: #9f97be;
+  --accent: #8b6eff;
+  --gold: #f4c542;
+  --n: #a0a8b8;
+  --r: #62d6d0;
+  --sr: #c58bff;
+  --ur: #f4c542;
+  --danger: #e85d68;
+  --good: #52d18a;
+  --god: #7de2ff;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  height: 100%;
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+  max-width: 480px;
+  height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #171424 0%, #110f1a 100%);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+header h1 {
+  font-size: 14px;
+  margin: 0;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+}
+
+.header-actions {
+  display: flex;
+  gap: 6px;
+}
+
+button {
+  font-family: inherit;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.08s, background 0.15s;
+}
+
+button:active {
+  transform: scale(0.96);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: linear-gradient(135deg, #7c5cff, #5a3ee0);
+  border-color: #9e85ff;
+  color: #fff;
+}
+
+button.gold {
+  background: linear-gradient(135deg, #e5b32e, #c98a18);
+  border-color: #ffe07d;
+  color: #1a1204;
+}
+
+button.active {
+  background: var(--accent);
+  border-color: #b7a3ff;
+  color: #fff;
+}
+
+/* キャラクター＆ステータス部 */
+.stage {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+  padding: 9px 12px;
+  background: radial-gradient(circle at 22% 50%, #2b2347 0%, #191529 70%);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.char-box {
+  position: relative;
+  background: rgba(12, 10, 20, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  height: 152px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.char-box.dead {
+  filter: grayscale(0.9) opacity(0.65);
+}
+
+#char-canvas {
+  width: 114px;
+  height: 144px;
+}
+
+#char-canvas svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rarity-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid currentColor;
+}
+
+.rank-badge {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(20, 16, 36, 0.85);
+  border: 1px solid var(--border);
+  color: var(--gold);
+}
+
+.rarity-N { color: var(--n); }
+.rarity-R { color: var(--r); }
+.rarity-SR { color: var(--sr); }
+.rarity-UR { color: var(--ur); }
+
+.status-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 5px;
+}
+
+.char-name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.char-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.age-tag {
+  font-size: 12px;
+  color: var(--gold);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.chip {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip span {
+  color: var(--muted);
+  font-size: 10px;
+  margin-right: 3px;
+}
+
+.cheat-box {
+  background: rgba(139, 110, 255, 0.12);
+  border: 1px solid rgba(139, 110, 255, 0.35);
+  border-radius: 7px;
+  padding: 4px 7px;
+  font-size: 11px;
+  line-height: 1.32;
+}
+
+.cheat-title {
+  font-weight: 700;
+  color: #d6c8ff;
+}
+
+.cheat-desc {
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 1px;
+}
+
+.bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.bar-bg {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--good), var(--gold), var(--danger));
+  transition: width 0.25s;
+}
+
+/* 相性・所持金バー */
+.sub-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.money {
+  color: var(--gold);
+  font-weight: 800;
+}
+
+.affinity-tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+/* 第2段階ワールドステータスバー */
+.world-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 5px 10px;
+  background: #181426;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.w-stat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding: 3px 4px;
+  font-size: 11px;
+}
+
+.w-stat span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.w-stat.danger b {
+  color: var(--danger);
+}
+
+.w-stat.god b {
+  color: var(--god);
+}
+
+/* イベントログ */
+.log-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.log-item {
+  font-size: 12.5px;
+  line-height: 1.46;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border-left: 3px solid var(--border);
+  animation: fadeIn 0.2s ease-out;
+}
+
+.log-item.born {
+  border-left-color: var(--accent);
+  background: rgba(139, 110, 255, 0.1);
+}
+
+.log-item.good {
+  border-left-color: var(--good);
+}
+
+.log-item.bad {
+  border-left-color: var(--danger);
+}
+
+.log-item.major {
+  border-left-color: var(--gold);
+  background: rgba(244, 197, 66, 0.08);
+}
+
+.log-item.combat {
+  border-left-color: #ff9f43;
+  background: rgba(255, 159, 67, 0.08);
+}
+
+.log-item.boss {
+  border-left-color: #ff4757;
+  background: rgba(255, 71, 87, 0.15);
+  font-weight: 700;
+}
+
+.log-item.god {
+  border-left-color: var(--god);
+  background: rgba(125, 226, 255, 0.12);
+}
+
+.log-item.death {
+  border-left-color: var(--danger);
+  background: rgba(232, 93, 104, 0.16);
+  font-weight: 700;
+}
+
+.log-age {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: 6px;
+  min-width: 34px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 第2段階：戦略＆神の介入ドロワー */
+.drawer {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #1b172b;
+  border-top: 1px solid var(--accent);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55);
+  flex-shrink: 0;
+}
+
+.drawer.open {
+  display: flex;
+}
+
+.drawer-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.strategy-btn {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.strategy-btn small {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.strategy-btn.active small {
+  color: #e4dcff;
+}
+
+.miracle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.miracle-btn {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 11px;
+  border-color: rgba(125, 226, 255, 0.35);
+  background: rgba(125, 226, 255, 0.08);
+}
+
+.miracle-btn .cost {
+  float: right;
+  color: var(--god);
+  font-weight: 800;
+}
+
+.miracle-btn small {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* コントロールバー */
+.controls {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto auto;
+  gap: 5px;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.controls button {
+  padding: 9px 8px;
+  font-size: 11.5px;
+}
+
+.toast {
+  position: fixed;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 17, 32, 0.95);
+  border: 1px solid var(--accent);
+  color: #fff;
+  padding: 7px 14px;
+  border-radius: 99px;
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  z-index: 50;
+  white-space: nowrap;
+}
+
+.toast.show {
+  opacity: 1;
+}
