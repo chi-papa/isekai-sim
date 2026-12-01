@@ -6,7 +6,7 @@
   kernel.register('eventLog', {
     init(k) {
       let logs = [];
-      const MAX_LOGS = 120;
+      const MAX_LOGS = 150;
 
       function pushLog(age, text, type = 'normal') {
         const entry = { age, text, type };
@@ -28,6 +28,11 @@
           .replaceAll('{cheat}', cheat);
       }
 
+      // 第2段階の他プラグインからのログ追加を受け付ける
+      k.on('log:push', ({ age, text, type }) => {
+        pushLog(age, text, type);
+      });
+
       k.on('character:born', ({ person, country, race, job, cheat }) => {
         logs = [];
         k.emit('log:cleared');
@@ -46,7 +51,7 @@
       });
 
       k.on('life:aged', ({ age, person }) => {
-        if (Math.random() > 0.65) return;
+        if (Math.random() > 0.5) return;
         const candidates = DATA.events.filter(e => age >= e.minAge && age <= e.maxAge);
         if (!candidates.length) return;
 
@@ -74,7 +79,7 @@
       });
 
       k.on('life:died', ({ age, cause, person }) => {
-        pushLog(age, `${person.name}は${age}歳で${cause}により静かに息を引き取った。異世界での物語は幕を閉じる――。`, 'death');
+        pushLog(age, `${person.name}は${age}歳で${cause}により生涯を終えた。異世界での物語は幕を閉じる――。`, 'death');
         k.emit('save:request', { silent: true });
       });
 
