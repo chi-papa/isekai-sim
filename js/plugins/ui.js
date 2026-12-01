@@ -10,6 +10,7 @@
         charBox: $('char-box'),
         charCanvas: $('char-canvas'),
         rarity: $('ui-rarity'),
+        guildRank: $('ui-guild-rank'),
         name: $('ui-name'),
         age: $('ui-age'),
         country: $('ui-country'),
@@ -22,9 +23,17 @@
         lifespan: $('ui-lifespan'),
         money: $('ui-money'),
         affinity: $('ui-affinity'),
+        power: $('ui-power'),
+        wins: $('ui-wins'),
+        demon: $('ui-demon'),
+        faith: $('ui-faith'),
         log: $('ui-log'),
+        drawer: $('ui-drawer'),
+        strategyList: $('ui-strategy-list'),
+        miracleList: $('ui-miracle-list'),
         toast: $('ui-toast'),
         btnGacha: $('btn-gacha'),
+        btnDrawer: $('btn-drawer'),
         btnToggle: $('btn-toggle'),
         btnSave: $('btn-save'),
         btnReset: $('btn-reset'),
@@ -47,7 +56,37 @@
         els.log.scrollTop = els.log.scrollHeight;
       }
 
+      // 戦略ボタン＆奇跡ボタンをデータ定義から動的生成
+      function buildDrawerButtons() {
+        els.strategyList.innerHTML = '';
+        for (const st of DATA.strategies) {
+          const btn = document.createElement('button');
+          btn.className = 'strategy-btn';
+          btn.dataset.id = st.id;
+          btn.innerHTML = `${st.name}<small>${st.desc}</small>`;
+          btn.addEventListener('click', () => k.emit('strategy:set', { id: st.id }));
+          els.strategyList.appendChild(btn);
+        }
+
+        els.miracleList.innerHTML = '';
+        for (const m of DATA.miracles) {
+          const btn = document.createElement('button');
+          btn.className = 'miracle-btn';
+          btn.dataset.id = m.id;
+          btn.dataset.cost = m.cost;
+          btn.innerHTML = `${m.name}<span class="cost">⚡${m.cost}</span><small>${m.desc}</small>`;
+          btn.addEventListener('click', () => k.emit('god:invoke', { miracleId: m.id }));
+          els.miracleList.appendChild(btn);
+        }
+      }
+
+      buildDrawerButtons();
+
+      // 基本操作イベント
       els.btnGacha.addEventListener('click', () => k.emit('gacha:roll'));
+      els.btnDrawer.addEventListener('click', () => {
+        els.drawer.classList.toggle('open');
+      });
       els.btnToggle.addEventListener('click', () => k.emit('idle:togglePause'));
       els.btnSave.addEventListener('click', () => k.emit('save:request', { silent: false }));
       els.btnReset.addEventListener('click', () => {
@@ -61,6 +100,7 @@
         });
       });
 
+      // 第1段階イベント購読
       k.on('life:updated', ({ age, lifespan, stage, alive, person }) => {
         if (!person) return;
         const country = DATA.countries.find(c => c.id === person.countryId);
@@ -98,6 +138,34 @@
         els.affinity.textContent = `相性: ${label} (x${multiplier.toFixed(2)})`;
       });
 
+      // 第2段階イベント購読
+      k.on('guild:updated', ({ registered, rank }) => {
+        els.guildRank.textContent = registered ? `ギルド ${rank}` : '未登録';
+      });
+
+      k.on('combat:updated', ({ power, wins }) => {
+        els.power.textContent = power;
+        els.wins.textContent = wins;
+      });
+
+      k.on('demon:updated', ({ threat }) => {
+        els.demon.textContent = `${threat}%`;
+      });
+
+      k.on('god:updated', ({ faith }) => {
+        els.faith.textContent = faith;
+        els.miracleList.querySelectorAll('.miracle-btn').forEach(btn => {
+          btn.disabled = faith < Number(btn.dataset.cost);
+        });
+      });
+
+      k.on('strategy:updated', ({ id }) => {
+        els.strategyList.querySelectorAll('.strategy-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.id === id);
+        });
+      });
+
+      // ログ・進行状態購読
       k.on('log:cleared', () => {
         els.log.innerHTML = '';
       });
