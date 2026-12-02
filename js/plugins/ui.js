@@ -2,61 +2,61 @@
   'use strict';
 
   const DATA = window.GAME_DATA;
+  const TILE = 56;
 
   kernel.register('ui', {
     init(k) {
       const $ = id => document.getElementById(id);
       const els = {
         year: $('ui-year'),
+        powerBar: $('ui-power-bar'),
         rosterBar: $('ui-roster-bar'),
+        viewport: $('map-viewport'),
+        worldCanvas: $('map-world-canvas'),
+        gridWorld: $('grid-world'),
+        fxLayer: $('fx-layer'),
+        actorLayer: $('actor-layer'),
+        screenVfx: $('screen-vfx'),
+        locChip: $('ui-loc-chip'),
+        faithChip: $('ui-faith-chip'),
         rarity: $('ui-rarity'),
         name: $('ui-name'),
         age: $('ui-age'),
         job: $('ui-job'),
         nation: $('ui-nation'),
-        guild: $('ui-guild'),
-        religion: $('ui-religion'),
-        power: $('ui-power'),
-        money: $('ui-money'),
-        faith: $('ui-faith'),
-        mapTitle: $('ui-map-title'),
-        locInfo: $('ui-loc-info'),
-        cheatMini: $('ui-cheat-mini'),
-        lifeMini: $('ui-life-mini'),
-        stageWorld: $('stage-world'),
-        gridWorld: $('grid-world'),
-        actorsWorld: $('actors-world'),
-        stageLocal: $('stage-local'),
-        gridLocal: $('grid-local'),
-        actorsLocal: $('actors-local'),
+        stats: $('ui-stats'),
+        equip: $('ui-equip'),
+        items: $('ui-items'),
+        cheatDetail: $('ui-cheat-detail'),
         ticker: $('ui-ticker'),
         logList: $('ui-log-list'),
-        stanceList: $('ui-stance-list'),
         miracleList: $('ui-miracle-list'),
+        stanceList: $('ui-stance-list'),
         diplomacyList: $('ui-diplomacy-list'),
-        drawerAction: $('drawer-action'),
-        drawerDiplomacy: $('drawer-diplomacy'),
+        drawerGod: $('drawer-god'),
+        drawerStance: $('drawer-stance'),
+        drawerPower: $('drawer-power'),
         drawerLog: $('drawer-log'),
         toast: $('ui-toast'),
         btnViewMode: $('btn-view-mode'),
-        btnDiplomacy: $('btn-diplomacy'),
+        btnPowerMap: $('btn-power-map'),
         btnLogDrawer: $('btn-log-drawer'),
         btnSave: $('btn-save'),
         btnReset: $('btn-reset'),
         btnRerollOne: $('btn-reroll-one'),
-        btnAction: $('btn-action'),
+        btnGod: $('btn-god'),
+        btnStance: $('btn-stance'),
         btnToggle: $('btn-toggle'),
         speedBtns: [...document.querySelectorAll('.speed-btn')]
       };
 
-      let viewMode = 'world'; // 'world' | 'local'
+      let viewMode = 'follow'; // 'follow' (カメラ追従) | 'overview' (世界俯瞰)
       let worldCache = null;
+      let tileNodes = [];
       let rosterCache = { actors: [], selectedIndex: 0 };
       let npcCache = [];
-      let nationCache = { year: 1, relations: {} };
-      let newsLog = [];
+      let nationCache = { year: 1, relations: {}, stats: {}, warFlares: [], dragon: null };
       let isPaused = false;
-      let lastLocalKey = '';
       let toastTimer = null;
 
       const tileSvg = id => (typeof window.getTerrainTileSvg === 'function' ? window.getTerrainTileSvg(id) : '');
@@ -74,150 +74,165 @@
       }
 
       function closeAllDrawers() {
-        [els.drawerAction, els.drawerDiplomacy, els.drawerLog].forEach(d => d.classList.remove('open'));
+        [els.drawerGod, els.drawerStance, els.drawerPower, els.drawerLog].forEach(d => d.classList.remove('open'));
       }
 
       function toggleDrawer(target) {
-        const willOpen = !target.classList.contains('open');
+        const open = !target.classList.contains('open');
         closeAllDrawers();
-        if (willOpen) target.classList.add('open');
+        if (open) target.classList.add('open');
       }
 
-      // 方針・奇跡ボタンをデータ定義から生成
-      function buildActionButtons() {
+      function buildStaticMenus() {
+        els.miracleList.innerHTML = '';
+        for (const m of DATA.miracles) {
+          const btn = document.createElement('button');
+          btn.className = 'choice-btn miracle-btn';
+          btn.dataset.cost = m.cost;
+          btn.innerHTML = `${m.name}<span class="cost">⚡${m.cost}</span><small>${m.desc}</small>`;
+          btn.addEventListener('click', () => {
+            k.emit('god:invoke', { miracleId: m.id });
+            closeAllDrawers();
+          });
+          els.miracleList.appendChild(btn);
+        }
+
         els.stanceList.innerHTML = '';
         for (const st of DATA.stances) {
           const btn = document.createElement('button');
           btn.className = 'choice-btn stance-btn';
           btn.dataset.id = st.id;
           btn.innerHTML = `${st.name}<small>${st.desc}</small>`;
-          btn.addEventListener('click', () => k.emit('roster:setStance', { stanceId: st.id }));
+          btn.addEventListener('click', () => {
+            k.emit('roster:setStance', { stanceId: st.id });
+            closeAllDrawers();
+          });
           els.stanceList.appendChild(btn);
         }
-
-        els.miracleList.innerHTML = '';
-        for (const m of DATA.miracles) {
-          const btn = document.createElement('button');
-          btn.className = 'choice-btn miracle-btn';
-          btn.dataset.id = m.id;
-          btn.dataset.cost = m.cost;
-          btn.innerHTML = `${m.name}<span class="cost">⚡${m.cost}</span><small>${m.desc}</small>`;
-          btn.addEventListener('click', () => k.emit('god:invoke', { miracleId: m.id }));
-          els.miracleList.appendChild(btn);
-        }
       }
 
-      // ワールド全体図（10×7）のタイル＆国境線描画
-      function renderWorldGrid() {
+      // 20×14 マップDOMを1回だけ構築（以後は差分更新で軽量動作）
+      function buildWorldDOM() {
         if (!worldCache) return;
-        const { width, height, cells } = worldCache;
-        const sel = rosterCache.actors[rosterCache.selectedIndex];
         els.gridWorld.innerHTML = '';
-
-        for (const c of cells) {
+        tileNodes = [];
+        for (const c of worldCache.cells) {
           const div = document.createElement('div');
           div.className = 'tile-cell';
-          div.dataset.x = c.x;
-          div.dataset.y = c.y;
-
-          if (sel && sel.wx === c.x && sel.wy === c.y) div.classList.add('focus-cell');
-          if (sel && sel.targetWx === c.x && sel.targetWy === c.y) div.classList.add('target-cell');
-
-          // 国境線を上下左右の隣接領土比較で描画
-          const ownerNation = c.owner ? nationById(c.owner) : null;
-          if (ownerNation) {
-            const col = ownerNation.color;
-            const checkDiff = (nx, ny) => {
-              if (nx < 0 || nx >= width || ny < 0 || ny >= height) return true;
-              return cells[ny * width + nx].owner !== c.owner;
-            };
-            if (checkDiff(c.x, c.y - 1)) div.style.borderTop = `2px solid ${col}`;
-            if (checkDiff(c.x + 1, c.y)) div.style.borderRight = `2px solid ${col}`;
-            if (checkDiff(c.x, c.y + 1)) div.style.borderBottom = `2px solid ${col}`;
-            if (checkDiff(c.x - 1, c.y)) div.style.borderLeft = `2px solid ${col}`;
-          }
-
           div.innerHTML =
             `<div class="tile-base">${tileSvg(c.base)}</div>` +
-            (ownerNation ? `<div class="tile-tint" style="background:${ownerNation.color}"></div>` : '') +
+            `<div class="tile-tint"></div>` +
             (c.overlay ? `<div class="tile-overlay">${tileSvg(c.overlay)}</div>` : '') +
-            (c.overlay === 'capital' && ownerNation ? `<div class="tile-label">${ownerNation.name.slice(0, 4)}</div>` : '');
-
+            (c.overlay === 'capital' ? `<div class="tile-cap-label"></div>` : '');
           div.addEventListener('click', () => {
-            if (sel && sel.wx === c.x && sel.wy === c.y) {
-              setViewMode('local');
-            } else {
-              k.emit('roster:setDestination', { wx: c.x, wy: c.y });
-            }
+            k.emit('roster:setDestination', { x: c.x, y: c.y });
           });
           els.gridWorld.appendChild(div);
+          tileNodes.push(div);
         }
+        refreshAllTileStyles();
       }
 
-      // 区画拡大図（6×5）の描画
-      function renderLocalGrid(force = false) {
+      // 領土カラー・国境線・目的地ピンの更新
+      function refreshAllTileStyles() {
+        if (!worldCache || !tileNodes.length) return;
+        const { width, height, cells } = worldCache;
         const sel = rosterCache.actors[rosterCache.selectedIndex];
-        if (!sel || !worldCache) return;
-        const key = `${sel.wx},${sel.wy}`;
-        if (!force && key === lastLocalKey && els.gridLocal.children.length) return;
-        lastLocalKey = key;
 
-        const req = { wx: sel.wx, wy: sel.wy };
-        k.emit('world:queryLocal', req);
-        const local = req.result;
-        if (!local) return;
+        for (let i = 0; i < cells.length; i++) {
+          const c = cells[i];
+          const el = tileNodes[i];
+          const nat = c.owner ? nationById(c.owner) : null;
+          const tint = el.querySelector('.tile-tint');
+          tint.style.backgroundColor = nat ? nat.color : 'transparent';
 
-        els.gridLocal.innerHTML = '';
-        for (const t of local.tiles) {
-          const div = document.createElement('div');
-          div.className = 'tile-cell';
-          div.innerHTML =
-            `<div class="tile-base">${tileSvg(t.base)}</div>` +
-            (t.overlay ? `<div class="tile-overlay">${tileSvg(t.overlay)}</div>` : '') +
-            (t.overlay ? `<div class="tile-label">${tileName(t.overlay)}</div>` : '');
-          els.gridLocal.appendChild(div);
+          el.style.borderTop = '';
+          el.style.borderRight = '';
+          el.style.borderBottom = '';
+          el.style.borderLeft = '';
+
+          if (nat) {
+            const col = nat.color;
+            const diff = (nx, ny) => nx < 0 || nx >= width || ny < 0 || ny >= height || cells[ny * width + nx].owner !== c.owner;
+            if (diff(c.x, c.y - 1)) el.style.borderTop = `3px solid ${col}`;
+            if (diff(c.x + 1, c.y)) el.style.borderRight = `3px solid ${col}`;
+            if (diff(c.x, c.y + 1)) el.style.borderBottom = `3px solid ${col}`;
+            if (diff(c.x - 1, c.y)) el.style.borderLeft = `3px solid ${col}`;
+          }
+
+          const cap = el.querySelector('.tile-cap-label');
+          if (cap && nat) cap.textContent = nat.short;
+
+          el.classList.toggle('target-cell', Boolean(sel && sel.targetX === c.x && sel.targetY === c.y));
         }
       }
 
-      // マップ上のキャラ＆NPC配置（ワールド／区画共通）
-      function renderActors() {
+      // カメラ位置の更新（観察カメラ：選択キャラ中心 ／ 世界俯瞰：全体フィット）
+      function updateCamera() {
         if (!worldCache) return;
+        const vw = els.viewport.clientWidth;
+        const vh = els.viewport.clientHeight;
+        if (!vw || !vh) return;
+        const mapW = worldCache.width * TILE;
+        const mapH = worldCache.height * TILE;
+
+        if (viewMode === 'overview') {
+          const scale = Math.min((vw - 8) / mapW, (vh - 64) / mapH);
+          const ox = Math.round((vw - mapW * scale) / 2);
+          const oy = Math.round((vh - mapH * scale) / 2) - 4;
+          els.worldCanvas.style.transform = `translate3d(${ox}px, ${oy}px, 0) scale(${scale})`;
+          return;
+        }
+
         const sel = rosterCache.actors[rosterCache.selectedIndex];
+        const cx = sel ? (sel.x + 0.5) * TILE : mapW / 2;
+        const cy = sel ? (sel.y + 0.5) * TILE : mapH / 2;
+        const tx = Math.min(0, Math.max(vw - mapW, Math.round(vw / 2 - cx)));
+        const ty = Math.min(0, Math.max(vh - mapH, Math.round(vh / 2 - cy)));
+        els.worldCanvas.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1)`;
+      }
 
-        if (viewMode === 'world') {
-          const w = els.actorsWorld.clientWidth;
-          const h = els.actorsWorld.clientHeight;
-          if (!w || !h) return;
-          const cw = w / worldCache.width;
-          const ch = h / worldCache.height;
+      // 戦火＆古龍レイヤー描画
+      function renderWorldEffects() {
+        els.fxLayer.innerHTML = '';
+        for (const f of nationCache.warFlares || []) {
+          const d = document.createElement('div');
+          d.className = 'map-flare';
+          d.style.left = `${f.x * TILE}px`;
+          d.style.top = `${f.y * TILE}px`;
+          d.textContent = '🔥';
+          els.fxLayer.appendChild(d);
+        }
 
-          const drawList = [
-            ...npcCache.map(n => ({ key: n.id, x: n.wx, y: n.wy, charaId: n.charaId, name: n.name.slice(0, 4), bubble: n.curBubble, isNpc: true, alive: true, selected: false })),
-            ...rosterCache.actors.map((a, i) => ({ key: `p_${a.slot}`, x: a.wx, y: a.wy, charaId: a.charaId, name: a.name.split('・')[0], bubble: a.bubble, isNpc: false, alive: a.alive, selected: i === rosterCache.selectedIndex }))
-          ];
-          syncActorLayer(els.actorsWorld, drawList, cw, ch, false);
-        } else if (sel) {
-          renderLocalGrid(false);
-          const w = els.actorsLocal.clientWidth;
-          const h = els.actorsLocal.clientHeight;
-          if (!w || !h) return;
-          const cw = w / worldCache.localW;
-          const ch = h / worldCache.localH;
-
-          const inSameZoneNpcs = npcCache.filter(n => n.wx === sel.wx && n.wy === sel.wy);
-          const inSameZonePlayers = rosterCache.actors.filter(a => a.wx === sel.wx && a.wy === sel.wy);
-
-          const drawList = [
-            ...inSameZoneNpcs.map(n => ({ key: n.id, x: n.lx, y: n.ly, charaId: n.charaId, name: n.name, bubble: n.curBubble, isNpc: true, alive: true, selected: false })),
-            ...inSameZonePlayers.map(a => ({ key: `p_${a.slot}`, x: a.lx, y: a.ly, charaId: a.charaId, name: a.name.split('・')[0], bubble: a.bubble, isNpc: false, alive: a.alive, selected: a.slot === sel.slot }))
-          ];
-          syncActorLayer(els.actorsLocal, drawList, cw, ch, true);
+        const dr = nationCache.dragon;
+        if (dr && dr.alive) {
+          const d = document.createElement('div');
+          d.className = 'map-dragon';
+          d.style.transform = `translate3d(${dr.x * TILE}px, ${dr.y * TILE}px, 0)`;
+          d.innerHTML = `🐉${dr.bubble ? `<span class="actor-bubble">${dr.bubble}</span>` : ''}`;
+          els.fxLayer.appendChild(d);
         }
       }
 
-      function syncActorLayer(container, list, cw, ch, isLocal) {
-        const existing = new Map([...container.children].map(el => [el.dataset.key, el]));
+      // マップ上キャラ描画（観察モードでは選択キャラ＋近くにいる者だけ見せてスッキリ表示）
+      function renderActors() {
+        const sel = rosterCache.actors[rosterCache.selectedIndex];
+        const existing = new Map([...els.actorLayer.children].map(el => [el.dataset.key, el]));
         const nextKeys = new Set();
+
+        const list = [
+          ...npcCache.map(n => ({
+            key: n.id, x: n.x, y: n.y, charaId: n.charaId, name: n.name,
+            bubble: n.curBubble, isNpc: true, alive: true, selected: false,
+            visible: viewMode === 'follow' && sel ? (Math.abs(n.x - sel.x) <= 5 && Math.abs(n.y - sel.y) <= 5) : false
+          })),
+          ...rosterCache.actors.map((a, i) => ({
+            key: `p_${a.slot}`, x: a.x, y: a.y, charaId: a.charaId, name: a.name.split('・')[0],
+            bubble: a.bubble, isNpc: false, alive: a.alive, selected: i === rosterCache.selectedIndex,
+            // 観察カメラ時は選択キャラ（＋同じ画面付近にいる仲間）だけ、俯瞰時は全転生者を表示
+            visible: viewMode === 'overview' || i === rosterCache.selectedIndex || (sel && Math.abs(a.x - sel.x) <= 4 && Math.abs(a.y - sel.y) <= 4)
+          }))
+        ];
 
         for (const item of list) {
           nextKeys.add(item.key);
@@ -225,16 +240,18 @@
           if (!el) {
             el = document.createElement('div');
             el.dataset.key = item.key;
-            el.innerHTML = `<div class="actor-sprite"></div><div class="actor-name-tag"></div>`;
-            container.appendChild(el);
+            el.innerHTML =
+              (!item.isNpc ? `<div class="reinc-aura"></div><div class="reinc-star">★</div>` : '') +
+              `<div class="actor-sprite"></div><div class="actor-name-tag"></div>`;
+            els.actorLayer.appendChild(el);
           }
 
-          el.className = `map-actor${isLocal ? ' local-size' : ''}${item.isNpc ? ' npc' : ''}${item.selected ? ' is-selected' : ''}${!item.alive ? ' dead' : ''}`;
-          const aw = isLocal ? 44 : 28;
-          const ah = isLocal ? 55 : 35;
-          const px = Math.round(item.x * cw + (cw - aw) / 2);
-          const py = Math.round(item.y * ch + (ch - ah) / 2 - 4);
-          el.style.transform = `translate(${px}px, ${py}px)`;
+          el.className = `map-actor ${item.isNpc ? 'npc' : 'reincarnator'}${item.selected ? ' is-selected' : ''}${!item.alive ? ' dead' : ''}${!item.visible ? ' hidden-actor' : ''}`;
+          const aw = item.isNpc ? 36 : 42;
+          const ah = item.isNpc ? 45 : 52;
+          const px = Math.round(item.x * TILE + (TILE - aw) / 2);
+          const py = Math.round(item.y * TILE + (TILE - ah) / 2 - 4);
+          el.style.transform = `translate3d(${px}px, ${py}px, 0)`;
 
           const spriteWrap = el.querySelector('.actor-sprite');
           const mode = !item.alive || isPaused ? 'idle' : (item.bubble ? 'jump' : 'walk');
@@ -247,7 +264,7 @@
           el.querySelector('.actor-name-tag').textContent = item.name;
 
           let bEl = el.querySelector('.actor-bubble');
-          if (item.bubble) {
+          if (item.bubble && item.visible) {
             if (!bEl) {
               bEl = document.createElement('div');
               bEl.className = 'actor-bubble';
@@ -264,7 +281,7 @@
         }
       }
 
-      // 転生者タブ＆上部ステータス更新
+      // 上部4名タブ＆フローティングHUD更新
       function renderRosterUI() {
         const { actors, selectedIndex } = rosterCache;
         els.rosterBar.innerHTML = '';
@@ -272,10 +289,14 @@
         actors.forEach((a, idx) => {
           const btn = document.createElement('button');
           btn.className = `roster-tab${idx === selectedIndex ? ' selected' : ''}${!a.alive ? ' dead' : ''}`;
-          const job = DATA.jobs.find(j => j.id === a.jobId);
+          const nat = nationById(a.nationId);
+          const dotCol = a.nationId === 'bandit' ? '#e85d68' : (nat ? nat.color : '#888');
           btn.innerHTML =
-            `<div class="roster-avatar" id="av-${idx}"></div>` +
-            `<div class="roster-meta"><div class="roster-name">${a.name.split('・')[0]}</div><div class="roster-sub">${a.alive ? `${a.age}歳` : '永眠'} ${job?.name || ''}</div></div>`;
+            `<div class="roster-avatar"></div>` +
+            `<div class="roster-meta">` +
+            `<div class="roster-name"><span class="nation-dot" style="background:${dotCol}"></span>${a.name.split('・')[0]}</div>` +
+            `<div class="roster-act">${a.activity || '🚶'}</div>` +
+            `</div>`;
           btn.addEventListener('click', () => k.emit('roster:select', { index: idx }));
           els.rosterBar.appendChild(btn);
           k.emit('character:draw', { spec: { charaId: a.charaId, mode: 'idle' }, target: btn.querySelector('.roster-avatar') });
@@ -285,31 +306,28 @@
         if (!sel) return;
         const job = DATA.jobs.find(j => j.id === sel.jobId);
         const cheat = DATA.cheats.find(c => c.id === sel.cheatId);
-        const rel = DATA.religions.find(r => r.id === sel.religionId);
-        const nat = sel.nationId === 'bandit' ? { name: '🏴‍☠️山賊団' } : nationById(sel.nationId);
-        const guildLabel = sel.guild === 'adv' ? `⚔️冒険者(${sel.guildRank})` : sel.guild === 'merch' ? '💰商人ギルド' : sel.guild === 'bandit' ? '🏴‍☠️山賊団' : 'ギルド無所属';
+        const nat = sel.nationId === 'bandit' ? { short: '🏴‍☠️山賊団', color: '#e85d68' } : nationById(sel.nationId);
 
         els.name.textContent = sel.name;
-        els.age.textContent = sel.alive ? `${sel.age}歳` : `${sel.age}歳(没)`;
+        els.age.textContent = sel.alive ? `${sel.age}/${sel.lifespan}歳` : `${sel.age}歳(没)`;
         els.job.textContent = job?.name || '-';
-        els.nation.textContent = nat ? nat.name : '無所属';
-        els.guild.textContent = guildLabel;
-        els.religion.textContent = rel ? `${rel.icon}${rel.name}` : '無信仰';
-        els.power.textContent = sel.power;
-        els.money.textContent = `${sel.money.toLocaleString()}G`;
+        els.nation.textContent = nat ? nat.short : '無所属';
+        els.nation.style.borderLeft = nat ? `3px solid ${nat.color}` : 'none';
+        els.stats.textContent = `⚔️${sel.power} 💰${sel.money.toLocaleString()}G`;
+        els.equip.textContent = sel.weapon ? `${sel.weapon.icon}${sel.weapon.name}` : '✊素手';
+        els.items.textContent = sel.items.map(it => it.icon).join('');
 
         if (cheat) {
           els.rarity.textContent = cheat.rarity;
           els.rarity.className = `rarity-pill rarity-${cheat.rarity}`;
-          els.cheatMini.textContent = `能力: ${cheat.name}`;
+          els.cheatDetail.textContent = `[${cheat.rarity}] ${cheat.name} ／ 寿命 ${sel.age}/${sel.lifespan}歳`;
         }
-        els.lifeMini.textContent = `寿命: ${sel.age}/${sel.lifespan}歳`;
 
         if (worldCache) {
-          const cell = worldCache.cells[sel.wy * worldCache.width + sel.wx];
+          const cell = worldCache.cells[sel.y * worldCache.width + sel.x];
           if (cell) {
-            const locName = cell.overlay ? `${tileName(cell.base)} / ${tileName(cell.overlay)}` : tileName(cell.base);
-            els.locInfo.textContent = `現在地: ${locName} (${sel.wx},${sel.wy})`;
+            const loc = cell.overlay ? `${tileName(cell.base)}・${tileName(cell.overlay)}` : tileName(cell.base);
+            els.locChip.textContent = `📍 ${loc}`;
           }
         }
 
@@ -318,67 +336,86 @@
         });
       }
 
-      // 外交＆宗教パネル描画
-      function renderDiplomacy() {
-        const wReq = {};
-        k.emit('world:query', wReq);
-        const cells = wReq.result ? wReq.result.cells : [];
+      // リアルタイム勢力図バー＆勢力ドロワー更新
+      function renderPowerBarAndDrawer() {
+        const stats = nationCache.stats || {};
+        const list = Object.values(stats).sort((a, b) => b.area - a.area);
+        const totalArea = Math.max(1, list.reduce((s, x) => s + x.area, 0));
 
-        const rReq = {};
-        k.emit('religion:queryStats', rReq);
-        const relCounts = rReq.result || {};
+        els.powerBar.innerHTML = list.map(s =>
+          `<div class="power-seg" style="width:${(s.area / totalArea) * 100}%;background:${s.color}"></div>`
+        ).join('');
 
+        if (!els.drawerPower.classList.contains('open')) return;
         const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
         els.diplomacyList.innerHTML = '';
 
-        for (const n of DATA.nations) {
-          const area = cells.filter(c => c.owner === n.id).length;
+        for (const s of list) {
           const wars = [];
           const allies = [];
           for (const other of DATA.nations) {
-            if (other.id === n.id) continue;
-            const st = nationCache.relations[relKey(n.id, other.id)];
-            if (st === 'war') wars.push(other.name.slice(0, 5));
-            if (st === 'ally') allies.push(other.name.slice(0, 5));
+            if (other.id === s.id) continue;
+            const st = nationCache.relations[relKey(s.id, other.id)];
+            if (st === 'war') wars.push(other.short);
+            if (st === 'ally') allies.push(other.short);
           }
+
           const card = document.createElement('div');
           card.className = 'dip-card';
-          card.style.borderLeftColor = n.color;
+          card.style.borderLeftColor = s.color;
           card.innerHTML =
-            `<div class="dip-head"><span>${n.name}</span><span>領土 ${area}区画</span></div>` +
-            `<div class="dip-rel">⚔️戦争: ${wars.length ? wars.join('・') : 'なし'} ／ 🤝同盟: ${allies.length ? allies.join('・') : 'なし'}</div>`;
+            `<div class="dip-head"><span>${s.name}</span><span>面積 ${s.area} (${s.sharePct}%)</span></div>` +
+            `<div class="dip-bar-bg"><div class="dip-bar-fill" style="width:${Math.min(100, s.sharePct * 2)}%;background:${s.color}"></div></div>` +
+            `<div class="dip-rel">総戦力 <b>${s.totalPower}</b>（基礎${s.basePower} ＋ <b>★転生者+${s.reincPower}</b> / ${s.reincCount}名）<br>⚔️戦争: ${wars.length ? wars.join('・') : 'なし'} ／ 🤝同盟: ${allies.length ? allies.join('・') : 'なし'}</div>`;
           els.diplomacyList.appendChild(card);
         }
+      }
 
-        const relCard = document.createElement('div');
-        relCard.className = 'dip-card';
-        relCard.style.borderLeftColor = '#f4c542';
-        relCard.innerHTML =
-          `<div class="dip-head"><span>宗教勢力（影響区画数）</span></div>` +
-          `<div class="dip-rel">${DATA.religions.map(r => `${r.icon}${r.name}: ${relCounts[r.id] || 0}`).join(' ／ ')}</div>`;
-        els.diplomacyList.appendChild(relCard);
+      // 神の介入エフェクト（マップ上バースト＋画面フラッシュ）
+      function playGodVfx({ x, y, vfx, icon }) {
+        const burst = document.createElement('div');
+        burst.className = `god-vfx-burst ${vfx || 'lightning'}`;
+        burst.style.left = `${x * TILE}px`;
+        burst.style.top = `${y * TILE}px`;
+        burst.textContent = icon || '⚡';
+        els.fxLayer.appendChild(burst);
+        setTimeout(() => burst.remove(), 1150);
+
+        const bgMap = {
+          lightning: 'rgba(255,235,120,0.45)',
+          gold: 'rgba(244,197,66,0.4)',
+          heal: 'rgba(82,209,138,0.4)',
+          war: 'rgba(232,93,104,0.45)',
+          peace: 'rgba(125,226,255,0.4)',
+          dragon: 'rgba(255,60,40,0.5)'
+        };
+        els.screenVfx.style.background = bgMap[vfx] || 'rgba(255,255,255,0.35)';
+        els.screenVfx.classList.remove('flash');
+        void els.screenVfx.offsetWidth;
+        els.screenVfx.classList.add('flash');
       }
 
       function setViewMode(mode) {
         viewMode = mode;
-        const isWorld = mode === 'world';
-        els.stageWorld.classList.toggle('hidden', !isWorld);
-        els.stageLocal.classList.toggle('hidden', isWorld);
-        els.btnViewMode.textContent = isWorld ? '区画拡大' : '全体図へ';
-        els.mapTitle.textContent = isWorld ? 'ワールド全体図 (10×7) ※タップで移動' : '区画拡大マップ (6×5) 冒険観察';
-        if (!isWorld) renderLocalGrid(true);
-        requestAnimationFrame(renderActors);
+        const isOv = mode === 'overview';
+        els.viewport.classList.toggle('overview', isOv);
+        els.btnViewMode.textContent = isOv ? '🔍観察' : '🗺️俯瞰';
+        els.btnViewMode.classList.toggle('gold', isOv);
+        els.btnViewMode.classList.toggle('primary', !isOv);
+        updateCamera();
+        renderActors();
       }
 
-      buildActionButtons();
+      buildStaticMenus();
 
-      // UI操作リスナー
-      els.btnViewMode.addEventListener('click', () => setViewMode(viewMode === 'world' ? 'local' : 'world'));
-      els.btnAction.addEventListener('click', () => toggleDrawer(els.drawerAction));
-      els.btnDiplomacy.addEventListener('click', () => {
-        renderDiplomacy();
-        toggleDrawer(els.drawerDiplomacy);
+      // ボタン操作
+      els.btnViewMode.addEventListener('click', () => setViewMode(viewMode === 'follow' ? 'overview' : 'follow'));
+      els.btnPowerMap.addEventListener('click', () => {
+        toggleDrawer(els.drawerPower);
+        renderPowerBarAndDrawer();
       });
+      els.btnGod.addEventListener('click', () => toggleDrawer(els.drawerGod));
+      els.btnStance.addEventListener('click', () => toggleDrawer(els.drawerStance));
       els.btnLogDrawer.addEventListener('click', () => toggleDrawer(els.drawerLog));
       document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeAllDrawers));
 
@@ -386,53 +423,56 @@
       els.btnToggle.addEventListener('click', () => k.emit('idle:togglePause'));
       els.btnSave.addEventListener('click', () => k.emit('save:request', { silent: false }));
       els.btnReset.addEventListener('click', () => {
-        if (confirm('異世界と4名の転生者を新しく再生成しますか？')) {
-          k.emit('save:clear');
-        }
+        if (confirm('新しい大陸と4名の転生者を再生成しますか？')) k.emit('save:clear');
       });
       els.speedBtns.forEach(btn => {
         btn.addEventListener('click', () => k.emit('idle:setSpeed', { value: Number(btn.dataset.speed) }));
       });
-      window.addEventListener('resize', () => requestAnimationFrame(renderActors));
+      window.addEventListener('resize', updateCamera);
 
       // カーネルイベント購読
-      k.on('world:updated', (w) => {
+      k.on('world:generated', (w) => {
         worldCache = w;
-        renderWorldGrid();
-        if (viewMode === 'local') renderLocalGrid(true);
-        requestAnimationFrame(renderActors);
+        buildWorldDOM();
+        updateCamera();
+      });
+
+      k.on('world:cellChanged', (w) => {
+        worldCache = w;
+        refreshAllTileStyles();
       });
 
       k.on('roster:updated', (r) => {
         rosterCache = r;
         renderRosterUI();
-        renderWorldGrid();
-        requestAnimationFrame(renderActors);
+        refreshAllTileStyles();
+        renderActors();
+        updateCamera();
       });
 
       k.on('npc:updated', ({ npcs }) => {
         npcCache = npcs;
-        requestAnimationFrame(renderActors);
+        renderActors();
       });
 
       k.on('nation:updated', (n) => {
         nationCache = n;
-        els.year.textContent = `第${n.year}年`;
-        if (els.drawerDiplomacy.classList.contains('open')) renderDiplomacy();
+        els.year.textContent = `${n.year}年`;
+        renderPowerBarAndDrawer();
+        renderWorldEffects();
       });
 
       k.on('god:updated', ({ faith }) => {
-        els.faith.textContent = faith;
+        els.faithChip.textContent = `⚡神力 ${faith}`;
         els.miracleList.querySelectorAll('.miracle-btn').forEach(btn => {
           btn.disabled = faith < Number(btn.dataset.cost);
         });
       });
 
+      k.on('god:vfx', (payload) => playGodVfx(payload));
+
       k.on('news:push', ({ text, type }) => {
         els.ticker.textContent = text;
-        newsLog.unshift({ year: nationCache.year || 1, text, type: type || 'normal' });
-        if (newsLog.length > 80) newsLog.pop();
-
         const div = document.createElement('div');
         div.className = `log-item ${type || 'normal'}`;
         div.textContent = `[${nationCache.year || 1}年] ${text}`;
@@ -442,10 +482,10 @@
 
       k.on('idle:stateChanged', ({ speed, paused }) => {
         isPaused = paused;
-        els.btnToggle.textContent = paused ? '再開' : '停止';
+        els.btnToggle.textContent = paused ? '▶' : '⏸';
         els.btnToggle.classList.toggle('primary', paused);
         els.speedBtns.forEach(btn => btn.classList.toggle('active', Number(btn.dataset.speed) === speed));
-        requestAnimationFrame(renderActors);
+        renderActors();
       });
 
       k.on('ui:toast', ({ message }) => showToast(message));
