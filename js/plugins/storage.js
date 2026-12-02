@@ -3,10 +3,10 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_sandbox_save_v5';
+      const KEY = 'isekai_sandbox_save_v6';
 
       try {
-        ['v1', 'v2', 'v3', 'v4'].forEach(v => {
+        ['v1', 'v2', 'v3', 'v4', 'v5'].forEach(v => {
           localStorage.removeItem(`isekai_sim_save_${v}`);
           localStorage.removeItem(`isekai_sandbox_save_${v}`);
         });
