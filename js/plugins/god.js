@@ -5,16 +5,16 @@
 
   kernel.register('god', {
     init(k) {
-      let faith = 40;
+      let faith = 50;
       const MAX = 100;
 
-      k.on('world:generate', () => {
-        faith = 40;
+      k.on('world:generated', () => {
+        faith = 50;
         k.emit('god:updated', { faith, max: MAX });
       });
 
       k.on('idle:step', () => {
-        faith = Math.min(MAX, faith + 4);
+        faith = Math.min(MAX, faith + 5);
         k.emit('god:updated', { faith, max: MAX });
       });
 
@@ -27,8 +27,7 @@
         }
         faith -= m.cost;
         k.emit('god:updated', { faith, max: MAX });
-        k.emit('roster:applyMiracle', { miracleId });
-        k.emit('ui:toast', { message: `奇跡「${m.name}」を発動！` });
+        k.emit('roster:applyMiracle', { miracleId: m.id, vfx: m.vfx, icon: m.icon });
       });
 
       k.on('save:collect', ({ data }) => {
