@@ -33,13 +33,17 @@
         miracleList: $('ui-miracle-list'),
         stanceList: $('ui-stance-list'),
         diplomacyList: $('ui-diplomacy-list'),
+        legendBody: $('ui-legend-body'),
         drawerGod: $('drawer-god'),
         drawerStance: $('drawer-stance'),
         drawerPower: $('drawer-power'),
+        drawerLegend: $('drawer-legend'),
         drawerLog: $('drawer-log'),
         toast: $('ui-toast'),
         btnViewMode: $('btn-view-mode'),
+        btnBadges: $('btn-badges'),
         btnPowerMap: $('btn-power-map'),
+        btnLegend: $('btn-legend'),
         btnLogDrawer: $('btn-log-drawer'),
         btnSave: $('btn-save'),
         btnReset: $('btn-reset'),
@@ -50,7 +54,9 @@
         speedBtns: [...document.querySelectorAll('.speed-btn')]
       };
 
-      let viewMode = 'follow'; // 'follow' (カメラ追従) | 'overview' (世界俯瞰)
+      let viewMode = 'follow';
+      let showBadges = false;
+      let legendRendered = false;
       let worldCache = null;
       let tileNodes = [];
       let rosterCache = { actors: [], selectedIndex: 0 };
@@ -59,12 +65,20 @@
       let isPaused = false;
       let toastTimer = null;
 
-      const tileSvg = id => (typeof window.getTerrainTileSvg === 'function' ? window.getTerrainTileSvg(id) : '');
-      const tileName = id => {
-        const all = [...(window.TERRAIN_TILES?.base || []), ...(window.TERRAIN_TILES?.overlay || [])];
-        return all.find(t => t.id === id)?.name || id;
-      };
+      const tileName = id => (typeof window.getTerrainTile === 'function' ? window.getTerrainTile(id).name : id);
       const nationById = id => DATA.nations.find(n => n.id === id);
+
+      function composeCell(c) {
+        if (typeof window.composeTerrainSvg === 'function') {
+          return window.composeTerrainSvg({
+            base: c.base,
+            overlay: c.overlay || null,
+            objects: c.objects || [],
+            badges: showBadges
+          });
+        }
+        return typeof window.getTerrainTileSvg === 'function' ? window.getTerrainTileSvg(c.base) : '';
+      }
 
       function showToast(msg) {
         els.toast.textContent = msg;
@@ -74,7 +88,8 @@
       }
 
       function closeAllDrawers() {
-        [els.drawerGod, els.drawerStance, els.drawerPower, els.drawerLog].forEach(d => d.classList.remove('open'));
+        [els.drawerGod, els.drawerStance, els.drawerPower, els.drawerLegend, els.drawerLog]
+          .forEach(d => d && d.classList.remove('open'));
       }
 
       function toggleDrawer(target) {
@@ -111,7 +126,7 @@
         }
       }
 
-      // 20×14 マップDOMを1回だけ構築（以後は差分更新で軽量動作）
+      // 20×14 マップDOMを composeTerrainSvg (v2) で構築
       function buildWorldDOM() {
         if (!worldCache) return;
         els.gridWorld.innerHTML = '';
@@ -120,9 +135,8 @@
           const div = document.createElement('div');
           div.className = 'tile-cell';
           div.innerHTML =
-            `<div class="tile-base">${tileSvg(c.base)}</div>` +
+            `<div class="tile-svg">${composeCell(c)}</div>` +
             `<div class="tile-tint"></div>` +
-            (c.overlay ? `<div class="tile-overlay">${tileSvg(c.overlay)}</div>` : '') +
             (c.overlay === 'capital' ? `<div class="tile-cap-label"></div>` : '');
           div.addEventListener('click', () => {
             k.emit('roster:setDestination', { x: c.x, y: c.y });
@@ -133,7 +147,15 @@
         refreshAllTileStyles();
       }
 
-      // 領土カラー・国境線・目的地ピンの更新
+      // バッジON/OFF切替時にSVGのみ差し替え
+      function refreshTileSvgs() {
+        if (!worldCache || !tileNodes.length) return;
+        for (let i = 0; i < worldCache.cells.length; i++) {
+          const wrap = tileNodes[i].querySelector('.tile-svg');
+          if (wrap) wrap.innerHTML = composeCell(worldCache.cells[i]);
+        }
+      }
+
       function refreshAllTileStyles() {
         if (!worldCache || !tileNodes.length) return;
         const { width, height, cells } = worldCache;
@@ -167,7 +189,6 @@
         }
       }
 
-      // カメラ位置の更新（観察カメラ：選択キャラ中心 ／ 世界俯瞰：全体フィット）
       function updateCamera() {
         if (!worldCache) return;
         const vw = els.viewport.clientWidth;
@@ -192,7 +213,6 @@
         els.worldCanvas.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1)`;
       }
 
-      // 戦火＆古龍レイヤー描画
       function renderWorldEffects() {
         els.fxLayer.innerHTML = '';
         for (const f of nationCache.warFlares || []) {
@@ -214,7 +234,6 @@
         }
       }
 
-      // マップ上キャラ描画（観察モードでは選択キャラ＋近くにいる者だけ見せてスッキリ表示）
       function renderActors() {
         const sel = rosterCache.actors[rosterCache.selectedIndex];
         const existing = new Map([...els.actorLayer.children].map(el => [el.dataset.key, el]));
@@ -229,7 +248,6 @@
           ...rosterCache.actors.map((a, i) => ({
             key: `p_${a.slot}`, x: a.x, y: a.y, charaId: a.charaId, name: a.name.split('・')[0],
             bubble: a.bubble, isNpc: false, alive: a.alive, selected: i === rosterCache.selectedIndex,
-            // 観察カメラ時は選択キャラ（＋同じ画面付近にいる仲間）だけ、俯瞰時は全転生者を表示
             visible: viewMode === 'overview' || i === rosterCache.selectedIndex || (sel && Math.abs(a.x - sel.x) <= 4 && Math.abs(a.y - sel.y) <= 4)
           }))
         ];
@@ -281,7 +299,6 @@
         }
       }
 
-      // 上部4名タブ＆フローティングHUD更新
       function renderRosterUI() {
         const { actors, selectedIndex } = rosterCache;
         els.rosterBar.innerHTML = '';
@@ -327,7 +344,7 @@
           const cell = worldCache.cells[sel.y * worldCache.width + sel.x];
           if (cell) {
             const loc = cell.overlay ? `${tileName(cell.base)}・${tileName(cell.overlay)}` : tileName(cell.base);
-            els.locChip.textContent = `📍 ${loc}`;
+            els.locChip.textContent = `📍 ${loc} (防${cell.defense || 0})`;
           }
         }
 
@@ -336,7 +353,6 @@
         });
       }
 
-      // リアルタイム勢力図バー＆勢力ドロワー更新
       function renderPowerBarAndDrawer() {
         const stats = nationCache.stats || {};
         const list = Object.values(stats).sort((a, b) => b.area - a.area);
@@ -371,7 +387,6 @@
         }
       }
 
-      // 神の介入エフェクト（マップ上バースト＋画面フラッシュ）
       function playGodVfx({ x, y, vfx, icon }) {
         const burst = document.createElement('div');
         burst.className = `god-vfx-burst ${vfx || 'lightning'}`;
@@ -410,9 +425,22 @@
 
       // ボタン操作
       els.btnViewMode.addEventListener('click', () => setViewMode(viewMode === 'follow' ? 'overview' : 'follow'));
+      els.btnBadges.addEventListener('click', () => {
+        showBadges = !showBadges;
+        els.btnBadges.classList.toggle('active', showBadges);
+        refreshTileSvgs();
+        showToast(showBadges ? '通行・防御バッジ ON' : '通行・防御バッジ OFF');
+      });
       els.btnPowerMap.addEventListener('click', () => {
         toggleDrawer(els.drawerPower);
         renderPowerBarAndDrawer();
+      });
+      els.btnLegend.addEventListener('click', () => {
+        if (!legendRendered && typeof window.renderTerrainLegend === 'function') {
+          window.renderTerrainLegend(els.legendBody);
+          legendRendered = true;
+        }
+        toggleDrawer(els.drawerLegend);
       });
       els.btnGod.addEventListener('click', () => toggleDrawer(els.drawerGod));
       els.btnStance.addEventListener('click', () => toggleDrawer(els.drawerStance));
