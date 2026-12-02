@@ -3,12 +3,13 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_sandbox_save_v4';
+      const KEY = 'isekai_sandbox_save_v5';
 
       try {
-        localStorage.removeItem('isekai_sim_save_v1');
-        localStorage.removeItem('isekai_sim_save_v2');
-        localStorage.removeItem('isekai_sim_save_v3');
+        ['v1', 'v2', 'v3', 'v4'].forEach(v => {
+          localStorage.removeItem(`isekai_sim_save_${v}`);
+          localStorage.removeItem(`isekai_sandbox_save_${v}`);
+        });
       } catch (e) {}
 
       k.on('save:request', (opts = {}) => {
@@ -30,7 +31,7 @@
         }
         try {
           const data = JSON.parse(raw);
-          if (!data.world || !data.roster) {
+          if (!data.world || !data.roster || data.world.cells?.length !== 280) {
             k.emit('load:empty');
             return;
           }
