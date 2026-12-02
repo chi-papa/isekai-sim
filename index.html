@@ -12,101 +12,95 @@
   <header>
     <div class="title-wrap">
       <h1>異世界箱庭観察録</h1>
-      <span class="year-badge" id="ui-year">第1年</span>
+      <span class="year-badge" id="ui-year">1年</span>
     </div>
     <div class="header-actions">
-      <button id="btn-view-mode" class="primary">区画拡大</button>
-      <button id="btn-diplomacy">外交</button>
-      <button id="btn-save">保存</button>
-      <button id="btn-reset">再生成</button>
+      <button id="btn-view-mode" class="primary">🗺️俯瞰</button>
+      <button id="btn-power-map">⚔️勢力</button>
+      <button id="btn-save">💾</button>
+      <button id="btn-reset">🔄</button>
     </div>
   </header>
 
-  <!-- 複数転生者 切替タブ（最大4名同時観察） -->
+  <!-- リアルタイム国家勢力図バー（領土面積の割合を常時可視化） -->
+  <div class="power-share-bar" id="ui-power-bar" title="各国の領土面積割合"></div>
+
+  <!-- 転生者4名の切替タブ（他の子が今なにしてるかアイコンで一覧） -->
   <nav class="roster-bar" id="ui-roster-bar"></nav>
 
-  <!-- 選択中キャラのコンパクトステータス帯 -->
-  <section class="focus-strip" id="ui-focus-strip">
-    <div class="focus-main">
-      <div class="focus-title">
+  <!-- メイン：広大な20×14マップ（カメラ追従 ⇔ 世界俯瞰） -->
+  <main class="map-viewport" id="map-viewport">
+    <div class="map-world-canvas" id="map-world-canvas">
+      <div class="world-grid" id="grid-world"></div>
+      <div class="fx-layer" id="fx-layer"></div>
+      <div class="actor-layer" id="actor-layer"></div>
+    </div>
+
+    <!-- マップ上部フローティングHUD（最小限の情報） -->
+    <div class="hud-top">
+      <span class="hud-chip" id="ui-loc-chip">📍 -</span>
+      <span class="hud-chip god" id="ui-faith-chip">⚡神力 40</span>
+    </div>
+
+    <!-- マップ下部フローティングHUD（選択中転生者の装備・所持金・状態） -->
+    <div class="hud-bottom" id="ui-focus-card">
+      <div class="hud-row">
         <span class="rarity-pill rarity-N" id="ui-rarity">N</span>
         <b id="ui-name">---</b>
-        <span id="ui-age">0歳</span>
-        <span class="focus-sub" id="ui-job">村人</span>
+        <span class="muted" id="ui-age">0歳</span>
+        <span class="hud-job" id="ui-job">村人</span>
+        <span class="hud-nation" id="ui-nation">無所属</span>
       </div>
-      <div class="focus-tags">
-        <span class="tag" id="ui-nation">無所属</span>
-        <span class="tag" id="ui-guild">無所属</span>
-        <span class="tag" id="ui-religion">無信仰</span>
+      <div class="hud-row sub">
+        <span id="ui-stats">⚔️10 💰0G</span>
+        <span id="ui-equip">✊素手</span>
+        <span id="ui-items"></span>
       </div>
     </div>
-    <div class="focus-nums">
-      <div class="num-row"><span>戦力</span><b id="ui-power">10</b></div>
-      <div class="num-row gold"><span>所持</span><b id="ui-money">0G</b></div>
-      <div class="num-row god"><span>神力</span><b id="ui-faith">30</b></div>
-    </div>
-  </section>
 
-  <!-- メイン：2階層インタラクティブマップ（画面主役） -->
-  <main class="map-viewport">
-    <div class="map-hud-top">
-      <span class="hud-pill" id="ui-map-title">ワールド全体図 (10×7)</span>
-      <span class="hud-pill" id="ui-loc-info">現在地: -</span>
-    </div>
-
-    <!-- ワールド全体図レイヤー -->
-    <div class="map-stage" id="stage-world">
-      <div class="grid-layer world-grid" id="grid-world"></div>
-      <div class="actor-layer" id="actors-world"></div>
-    </div>
-
-    <!-- 区画拡大図レイヤー -->
-    <div class="map-stage hidden" id="stage-local">
-      <div class="grid-layer local-grid" id="grid-local"></div>
-      <div class="actor-layer" id="actors-local"></div>
-    </div>
-
-    <!-- 選択中キャラのチート＆状態ミニバー -->
-    <div class="map-hud-bottom">
-      <span id="ui-cheat-mini">能力: -</span>
-      <span id="ui-life-mini">寿命: 0/70</span>
-    </div>
+    <!-- 神の介入・全画面VFXオーバーレイ -->
+    <div class="screen-vfx" id="screen-vfx"></div>
   </main>
 
-  <!-- 1行ニュースティッカー（タップで履歴ドロワー開閉） -->
+  <!-- 1行アイコンティッカー（タップで年表ドロワー） -->
   <section class="ticker-bar" id="btn-log-drawer">
     <span class="ticker-dot"></span>
     <div class="ticker-text" id="ui-ticker">異世界が創造されました…</div>
-    <span class="ticker-more">履歴▲</span>
+    <span class="ticker-more">▲</span>
   </section>
 
-  <!-- ドロワー群（介入・方針 / 外交・宗教 / 履歴ログ） -->
-  <section class="drawer" id="drawer-action">
+  <!-- ドロワー1：神の介入（8種の奇跡） -->
+  <section class="drawer" id="drawer-god">
     <div class="drawer-head">
-      <span>観察対象への方針・神の介入</span>
+      <span>⚡ 神の介入（マップに直接奇跡を起こす）</span>
       <button class="drawer-close" data-close>✕</button>
     </div>
-    <div class="drawer-section">
-      <div class="drawer-label">生き方方針（選択中の転生者）</div>
-      <div class="btn-grid-2" id="ui-stance-list"></div>
-    </div>
-    <div class="drawer-section">
-      <div class="drawer-label">神の介入（神力を消費して奇跡を起こす）</div>
-      <div class="btn-grid-2" id="ui-miracle-list"></div>
-    </div>
+    <div class="btn-grid-2" id="ui-miracle-list"></div>
   </section>
 
-  <section class="drawer" id="drawer-diplomacy">
+  <!-- ドロワー2：生き方方針 -->
+  <section class="drawer" id="drawer-stance">
     <div class="drawer-head">
-      <span>国家勢力・外交・宗教分布</span>
+      <span>🧭 選択中の転生者の方針</span>
+      <button class="drawer-close" data-close>✕</button>
+    </div>
+    <div class="stance-info" id="ui-cheat-detail">能力: -</div>
+    <div class="btn-grid-2" id="ui-stance-list"></div>
+  </section>
+
+  <!-- ドロワー3：国家勢力図・外交・宗教 -->
+  <section class="drawer" id="drawer-power">
+    <div class="drawer-head">
+      <span>⚔️ 国家勢力図・領土面積・転生者貢献</span>
       <button class="drawer-close" data-close>✕</button>
     </div>
     <div class="diplomacy-list" id="ui-diplomacy-list"></div>
   </section>
 
+  <!-- ドロワー4：履歴年表 -->
   <section class="drawer" id="drawer-log">
     <div class="drawer-head">
-      <span>世界年表・詳細ログ</span>
+      <span>📜 世界年表</span>
       <button class="drawer-close" data-close>✕</button>
     </div>
     <div class="log-scroll" id="ui-log-list"></div>
@@ -114,9 +108,10 @@
 
   <!-- 下部操作バー -->
   <footer class="controls">
-    <button class="gold" id="btn-reroll-one">選択枠転生</button>
-    <button class="primary" id="btn-action">方針・神介入</button>
-    <button id="btn-toggle">停止</button>
+    <button class="gold" id="btn-reroll-one">✨転生</button>
+    <button class="god-btn" id="btn-god">⚡神介入</button>
+    <button id="btn-stance">🧭方針</button>
+    <button id="btn-toggle">⏸</button>
     <button class="speed-btn active" data-speed="1">1x</button>
     <button class="speed-btn" data-speed="2">2x</button>
     <button class="speed-btn" data-speed="5">5x</button>
