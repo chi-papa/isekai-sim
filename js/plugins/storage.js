@@ -3,7 +3,13 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_sim_save_v2';
+      const KEY = 'isekai_sim_save_v3';
+
+      // 旧バージョンのセーブデータが残っている場合は破棄
+      try {
+        localStorage.removeItem('isekai_sim_save_v1');
+        localStorage.removeItem('isekai_sim_save_v2');
+      } catch (e) {}
 
       k.on('save:request', (opts = {}) => {
         const payload = { data: {} };
@@ -24,6 +30,12 @@
         }
         try {
           const data = JSON.parse(raw);
+          // 旧キャラデータ形式（charaId未設定）なら新規転生へ
+          if (!data.lifecycle || !data.lifecycle.person || !data.lifecycle.person.spec || !data.lifecycle.person.spec.charaId) {
+            localStorage.removeItem(KEY);
+            k.emit('load:empty');
+            return;
+          }
           k.emit('save:restore', { data });
           k.emit('load:completed');
         } catch (e) {
