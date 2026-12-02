@@ -23,7 +23,11 @@
         lifespan: $('ui-lifespan'),
         money: $('ui-money'),
         affinity: $('ui-affinity'),
-        terrainIcon: $('ui-terrain-icon'),
+        mapPanel: $('ui-map-panel'),
+        worldMap: $('ui-world-map'),
+        mapTrail: $('ui-map-trail'),
+        mapPawn: $('ui-map-pawn'),
+        mapVisited: $('ui-map-visited'),
         terrainName: $('ui-terrain-name'),
         terrainDesc: $('ui-terrain-desc'),
         terrainMod: $('ui-terrain-mod'),
@@ -36,6 +40,7 @@
         strategyList: $('ui-strategy-list'),
         miracleList: $('ui-miracle-list'),
         toast: $('ui-toast'),
+        btnMapToggle: $('btn-map-toggle'),
         btnGacha: $('btn-gacha'),
         btnDrawer: $('btn-drawer'),
         btnToggle: $('btn-toggle'),
@@ -48,6 +53,7 @@
       let jumpTimer = null;
       let isPaused = false;
       let latestLife = null;
+      let latestTerrainState = null;
 
       function showToast(msg) {
         els.toast.textContent = msg;
@@ -70,10 +76,9 @@
           ? 'idle'
           : overrideMode || (isPaused ? 'idle' : 'walk');
 
-        k.emit('character:draw', {
-          spec: { ...latestLife.person.spec, mode },
-          target: els.charCanvas
-        });
+        const spec = { ...latestLife.person.spec, mode };
+        k.emit('character:draw', { spec, target: els.charCanvas });
+        k.emit('character:draw', { spec, target: els.mapPawn });
       }
 
       function triggerJump() {
@@ -81,6 +86,65 @@
         redrawCharacter('jump');
         clearTimeout(jumpTimer);
         jumpTimer = setTimeout(() => redrawCharacter(), 1300);
+      }
+
+      // 5×4 ワールドマップの20マスを生成
+      function buildWorldMap() {
+        els.worldMap.innerHTML = '';
+        for (const t of DATA.terrains) {
+          const tile = document.createElement('div');
+          tile.className = 'map-tile';
+          tile.dataset.id = t.id;
+          tile.innerHTML = `${t.svg}<div class="map-tile-label">${t.name}</div>`;
+          tile.addEventListener('click', () => {
+            k.emit('terrain:setTarget', { id: t.id });
+          });
+          els.worldMap.appendChild(tile);
+        }
+      }
+
+      // マップ上のキャラ位置＆移動軌跡を更新
+      function updateMapVisuals() {
+        if (!latestTerrainState) return;
+        const { terrain, visitedIds, trail, targetId } = latestTerrainState;
+        if (!terrain) return;
+
+        const tiles = [...els.worldMap.querySelectorAll('.map-tile')];
+        tiles.forEach(tile => {
+          const id = tile.dataset.id;
+          tile.classList.toggle('visited', visitedIds.includes(id));
+          tile.classList.toggle('current', id === terrain.id);
+          tile.classList.toggle('target', id === targetId);
+        });
+
+        // マップ上のキャラ座標を現在のタイル中央へ移動
+        const activeTile = tiles.find(el => el.dataset.id === terrain.id);
+        if (activeTile) {
+          const wrapRect = els.worldMap.getBoundingClientRect();
+          const tileRect = activeTile.getBoundingClientRect();
+          if (wrapRect.width > 0 && tileRect.width > 0) {
+            const x = (tileRect.left - wrapRect.left) + (tileRect.width - els.mapPawn.offsetWidth) / 2;
+            const y = (tileRect.top - wrapRect.top) + (tileRect.height - els.mapPawn.offsetHeight) / 2 - 4;
+            els.mapPawn.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+          }
+        }
+
+        // 移動軌跡ライン（SVG polyline）を描画
+        if (Array.isArray(trail) && trail.length >= 2) {
+          const pts = trail.map(id => {
+            const idx = DATA.terrains.findIndex(t => t.id === id);
+            if (idx < 0) return null;
+            const cx = (idx % 5) * 100 + 50;
+            const cy = Math.floor(idx / 5) * 50 + 25;
+            return `${cx},${cy}`;
+          }).filter(Boolean);
+
+          els.mapTrail.innerHTML = pts.length >= 2
+            ? `<polyline points="${pts.join(' ')}" fill="none" stroke="#f4c542" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" opacity="0.85"/>`
+            : '';
+        } else {
+          els.mapTrail.innerHTML = '';
+        }
       }
 
       function buildDrawerButtons() {
@@ -106,9 +170,16 @@
         }
       }
 
+      buildWorldMap();
       buildDrawerButtons();
+      window.addEventListener('resize', updateMapVisuals);
 
       // 基本操作イベント
+      els.btnMapToggle.addEventListener('click', () => {
+        const hidden = els.mapPanel.classList.toggle('hidden');
+        els.btnMapToggle.classList.toggle('active', !hidden);
+        if (!hidden) requestAnimationFrame(updateMapVisuals);
+      });
       els.btnGacha.addEventListener('click', () => k.emit('gacha:roll'));
       els.btnDrawer.addEventListener('click', () => {
         els.drawer.classList.toggle('open');
@@ -157,6 +228,7 @@
         els.charBox.classList.toggle('dead', !alive);
 
         redrawCharacter();
+        requestAnimationFrame(updateMapVisuals);
       });
 
       k.on('economy:updated', ({ money }) => {
@@ -167,12 +239,15 @@
         els.affinity.textContent = `相性: ${label} (x${multiplier.toFixed(2)})`;
       });
 
-      // 地形イベント購読
-      k.on('terrain:updated', ({ terrain }) => {
+      // 地形＆ワールドマップイベント購読
+      k.on('terrain:updated', (state) => {
+        latestTerrainState = state;
+        const { terrain, visitedIds, moved } = state;
         if (!terrain) return;
-        els.terrainIcon.innerHTML = terrain.svg || '';
+
         els.terrainName.textContent = terrain.name;
         els.terrainDesc.textContent = terrain.desc;
+        els.mapVisited.textContent = visitedIds.length;
 
         const mods = [];
         if (terrain.incomeMod && terrain.incomeMod !== 1) {
@@ -184,6 +259,9 @@
           mods.push(`戦力${pct > 0 ? '+' : ''}${pct}%`);
         }
         els.terrainMod.textContent = mods.length ? mods.join(' / ') : '補正なし';
+
+        requestAnimationFrame(updateMapVisuals);
+        if (moved) triggerJump();
       });
 
       // 第2段階イベント購読
