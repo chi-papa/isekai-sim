@@ -3,101 +3,119 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>異世界転生ガチャ × 放置観察シミュレーション</title>
+<title>異世界箱庭観察録</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
+  <!-- ヘッダー -->
   <header>
-    <h1>異世界転生観察録</h1>
+    <div class="title-wrap">
+      <h1>異世界箱庭観察録</h1>
+      <span class="year-badge" id="ui-year">第1年</span>
+    </div>
     <div class="header-actions">
-      <button id="btn-map-toggle" class="active">地図</button>
+      <button id="btn-view-mode" class="primary">区画拡大</button>
+      <button id="btn-diplomacy">外交</button>
       <button id="btn-save">保存</button>
-      <button id="btn-reset">初期化</button>
+      <button id="btn-reset">再生成</button>
     </div>
   </header>
 
-  <section class="stage">
-    <div class="char-box" id="char-box">
-      <span class="rarity-badge rarity-N" id="ui-rarity">N</span>
-      <span class="rank-badge" id="ui-guild-rank">未登録</span>
-      <div id="char-canvas"></div>
+  <!-- 複数転生者 切替タブ（最大4名同時観察） -->
+  <nav class="roster-bar" id="ui-roster-bar"></nav>
+
+  <!-- 選択中キャラのコンパクトステータス帯 -->
+  <section class="focus-strip" id="ui-focus-strip">
+    <div class="focus-main">
+      <div class="focus-title">
+        <span class="rarity-pill rarity-N" id="ui-rarity">N</span>
+        <b id="ui-name">---</b>
+        <span id="ui-age">0歳</span>
+        <span class="focus-sub" id="ui-job">村人</span>
+      </div>
+      <div class="focus-tags">
+        <span class="tag" id="ui-nation">無所属</span>
+        <span class="tag" id="ui-guild">無所属</span>
+        <span class="tag" id="ui-religion">無信仰</span>
+      </div>
     </div>
-    <div class="status-panel">
-      <div class="char-name-row">
-        <div class="char-name" id="ui-name">未転生</div>
-        <div class="age-tag" id="ui-age">0歳</div>
-      </div>
-      <div class="meta-grid">
-        <div class="chip"><span>国</span><b id="ui-country">-</b></div>
-        <div class="chip"><span>種族</span><b id="ui-race">-</b></div>
-        <div class="chip"><span>職業</span><b id="ui-job">-</b></div>
-        <div class="chip"><span>段階</span><b id="ui-stage">-</b></div>
-      </div>
-      <div class="cheat-box">
-        <div class="cheat-title" id="ui-cheat">チート能力: なし</div>
-        <div class="cheat-desc" id="ui-cheat-desc">ガチャを回して異世界へ転生しよう</div>
-      </div>
-      <div class="bar-wrap">
-        <span>寿命</span>
-        <div class="bar-bg"><div class="bar-fill" id="ui-life-bar" style="width:0%"></div></div>
-        <span id="ui-lifespan">?歳</span>
-      </div>
+    <div class="focus-nums">
+      <div class="num-row"><span>戦力</span><b id="ui-power">10</b></div>
+      <div class="num-row gold"><span>所持</span><b id="ui-money">0G</b></div>
+      <div class="num-row god"><span>神力</span><b id="ui-faith">30</b></div>
     </div>
   </section>
 
-  <!-- 第1段階：所持金・相性 -->
-  <section class="sub-bar">
-    <div class="money">所持金: <span id="ui-money">0</span> G</div>
-    <div class="affinity-tag" id="ui-affinity">相性: 普通 (x1.00)</div>
+  <!-- メイン：2階層インタラクティブマップ（画面主役） -->
+  <main class="map-viewport">
+    <div class="map-hud-top">
+      <span class="hud-pill" id="ui-map-title">ワールド全体図 (10×7)</span>
+      <span class="hud-pill" id="ui-loc-info">現在地: -</span>
+    </div>
+
+    <!-- ワールド全体図レイヤー -->
+    <div class="map-stage" id="stage-world">
+      <div class="grid-layer world-grid" id="grid-world"></div>
+      <div class="actor-layer" id="actors-world"></div>
+    </div>
+
+    <!-- 区画拡大図レイヤー -->
+    <div class="map-stage hidden" id="stage-local">
+      <div class="grid-layer local-grid" id="grid-local"></div>
+      <div class="actor-layer" id="actors-local"></div>
+    </div>
+
+    <!-- 選択中キャラのチート＆状態ミニバー -->
+    <div class="map-hud-bottom">
+      <span id="ui-cheat-mini">能力: -</span>
+      <span id="ui-life-mini">寿命: 0/70</span>
+    </div>
+  </main>
+
+  <!-- 1行ニュースティッカー（タップで履歴ドロワー開閉） -->
+  <section class="ticker-bar" id="btn-log-drawer">
+    <span class="ticker-dot"></span>
+    <div class="ticker-text" id="ui-ticker">異世界が創造されました…</div>
+    <span class="ticker-more">履歴▲</span>
   </section>
 
-  <!-- 第2段階：戦力・魔王脅威度・神力 -->
-  <section class="world-bar">
-    <div class="w-stat"><span>戦力</span><b id="ui-power">10</b></div>
-    <div class="w-stat"><span>討伐</span><b id="ui-wins">0</b></div>
-    <div class="w-stat danger"><span>魔王軍</span><b id="ui-demon">0%</b></div>
-    <div class="w-stat god"><span>神力</span><b id="ui-faith">30</b></div>
-  </section>
-
-  <!-- ワールドマップ＆移動ビュー（5x4 地形グリッド） -->
-  <section class="map-panel" id="ui-map-panel">
-    <div class="map-header">
-      <div class="map-current">
-        <span class="map-badge">現在地</span>
-        <b id="ui-terrain-name">-</b>
-        <span class="map-mod" id="ui-terrain-mod">補正なし</span>
-      </div>
-      <div class="map-progress">踏破 <b id="ui-map-visited">1</b>/20</div>
-    </div>
-    <div class="world-map-wrap">
-      <div class="world-map-grid" id="ui-world-map"></div>
-      <svg class="map-trail-svg" id="ui-map-trail" viewBox="0 0 500 200" preserveAspectRatio="none"></svg>
-      <div class="map-pawn" id="ui-map-pawn"></div>
-    </div>
-    <div class="map-footer">
-      <span id="ui-terrain-desc">マップのマスをタップすると目的地を指定できます</span>
-    </div>
-  </section>
-
-  <!-- イベントログ -->
-  <main class="log-container" id="ui-log"></main>
-
-  <!-- 第2段階：戦略＆神の介入ドロワー -->
-  <section class="drawer" id="ui-drawer">
-    <div class="drawer-section">
-      <div class="drawer-title">生き方方針（戦略）</div>
-      <div class="strategy-grid" id="ui-strategy-list"></div>
+  <!-- ドロワー群（介入・方針 / 外交・宗教 / 履歴ログ） -->
+  <section class="drawer" id="drawer-action">
+    <div class="drawer-head">
+      <span>観察対象への方針・神の介入</span>
+      <button class="drawer-close" data-close>✕</button>
     </div>
     <div class="drawer-section">
-      <div class="drawer-title">神の介入（奇跡を起こす）</div>
-      <div class="miracle-grid" id="ui-miracle-list"></div>
+      <div class="drawer-label">生き方方針（選択中の転生者）</div>
+      <div class="btn-grid-2" id="ui-stance-list"></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-label">神の介入（神力を消費して奇跡を起こす）</div>
+      <div class="btn-grid-2" id="ui-miracle-list"></div>
     </div>
   </section>
 
+  <section class="drawer" id="drawer-diplomacy">
+    <div class="drawer-head">
+      <span>国家勢力・外交・宗教分布</span>
+      <button class="drawer-close" data-close>✕</button>
+    </div>
+    <div class="diplomacy-list" id="ui-diplomacy-list"></div>
+  </section>
+
+  <section class="drawer" id="drawer-log">
+    <div class="drawer-head">
+      <span>世界年表・詳細ログ</span>
+      <button class="drawer-close" data-close>✕</button>
+    </div>
+    <div class="log-scroll" id="ui-log-list"></div>
+  </section>
+
+  <!-- 下部操作バー -->
   <footer class="controls">
-    <button class="gold" id="btn-gacha">転生</button>
-    <button class="primary" id="btn-drawer">介入・方針</button>
+    <button class="gold" id="btn-reroll-one">選択枠転生</button>
+    <button class="primary" id="btn-action">方針・神介入</button>
     <button id="btn-toggle">停止</button>
     <button class="speed-btn active" data-speed="1">1x</button>
     <button class="speed-btn" data-speed="2">2x</button>
@@ -106,31 +124,24 @@
 </div>
 <div class="toast" id="ui-toast"></div>
 
-<!-- コア＆データ -->
+<!-- コア＆タイル＆データ -->
 <script src="js/kernel.js"></script>
+<script src="js/terrain-tiles.js"></script>
 <script src="js/data.js"></script>
 
-<!-- 第1段階プラグイン -->
+<!-- プラグイン群 -->
 <script src="js/plugins/character.js"></script>
-<script src="js/plugins/gacha.js"></script>
-<script src="js/plugins/affinity.js"></script>
-<script src="js/plugins/lifecycle.js"></script>
-<script src="js/plugins/economy.js"></script>
-<script src="js/plugins/event-log.js"></script>
+<script src="js/plugins/world.js"></script>
+<script src="js/plugins/nation.js"></script>
+<script src="js/plugins/religion.js"></script>
+<script src="js/plugins/npc.js"></script>
+<script src="js/plugins/roster.js"></script>
+<script src="js/plugins/god.js"></script>
 <script src="js/plugins/idle.js"></script>
 <script src="js/plugins/storage.js"></script>
-
-<!-- 第2段階プラグイン -->
-<script src="js/plugins/terrain.js"></script>
-<script src="js/plugins/strategy.js"></script>
-<script src="js/plugins/guild.js"></script>
-<script src="js/plugins/combat.js"></script>
-<script src="js/plugins/genius.js"></script>
-<script src="js/plugins/demon-lord.js"></script>
-<script src="js/plugins/god.js"></script>
-
-<!-- UI＆起動 -->
 <script src="js/plugins/ui.js"></script>
+
+<!-- 起動 -->
 <script src="js/main.js"></script>
 </body>
 </html>
