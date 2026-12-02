@@ -7,9 +7,7 @@
       let paused = false;
       let tickCount = 0;
 
-      const applyRate = () => {
-        k.setTickRate(Math.round(1200 / speed));
-      };
+      const applyRate = () => k.setTickRate(Math.round(1150 / speed));
 
       k.on('idle:setSpeed', ({ value }) => {
         speed = value;
@@ -24,7 +22,7 @@
         k.emit('idle:stateChanged', { speed, paused });
       });
 
-      k.on('character:born', () => {
+      k.on('world:generated', () => {
         paused = false;
         applyRate();
         k.start();
@@ -35,9 +33,7 @@
         if (paused) return;
         tickCount++;
         k.emit('idle:step', { tickCount });
-        if (tickCount % 5 === 0) {
-          k.emit('save:request', { silent: true });
-        }
+        if (tickCount % 6 === 0) k.emit('save:request', { silent: true });
       });
 
       applyRate();
