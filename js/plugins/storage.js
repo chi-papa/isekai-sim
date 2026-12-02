@@ -3,12 +3,12 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_sim_save_v3';
+      const KEY = 'isekai_sandbox_save_v4';
 
-      // 旧バージョンのセーブデータが残っている場合は破棄
       try {
         localStorage.removeItem('isekai_sim_save_v1');
         localStorage.removeItem('isekai_sim_save_v2');
+        localStorage.removeItem('isekai_sim_save_v3');
       } catch (e) {}
 
       k.on('save:request', (opts = {}) => {
@@ -30,9 +30,7 @@
         }
         try {
           const data = JSON.parse(raw);
-          // 旧キャラデータ形式（charaId未設定）なら新規転生へ
-          if (!data.lifecycle || !data.lifecycle.person || !data.lifecycle.person.spec || !data.lifecycle.person.spec.charaId) {
-            localStorage.removeItem(KEY);
+          if (!data.world || !data.roster) {
             k.emit('load:empty');
             return;
           }
@@ -45,8 +43,8 @@
 
       k.on('save:clear', () => {
         localStorage.removeItem(KEY);
-        k.emit('ui:toast', { message: 'セーブデータを初期化しました' });
-        k.emit('gacha:roll');
+        k.emit('world:generate');
+        k.emit('ui:toast', { message: '新しい異世界を創造しました！' });
       });
     }
   });
