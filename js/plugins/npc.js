@@ -7,6 +7,7 @@
   kernel.register('npc', {
     init(k) {
       let npcs = [];
+      const canWalk = cell => cell && (cell.passable === 'free' || cell.passable === 'slow');
 
       function spawnAll() {
         const wReq = {};
@@ -14,9 +15,9 @@
         const world = wReq.result;
         if (!world || !world.cells.length) return;
 
-        const land = world.cells.filter(c => c.base !== 'sea');
+        const walkable = world.cells.filter(c => canWalk(c));
         npcs = DATA.npcs.map(tpl => {
-          const cell = pick(land);
+          const cell = pick(walkable);
           return { ...tpl, x: cell.x, y: cell.y, curBubble: '' };
         });
         k.emit('npc:updated', { npcs });
@@ -24,7 +25,6 @@
 
       k.on('world:generated', () => spawnAll());
 
-      // 神の介入：運命の邂逅（天才NPCを選択キャラの隣へ呼ぶ）
       k.on('npc:summonNear', ({ x, y }) => {
         const genius = pick(npcs.filter(n => n.role === 'genius' || n.role === 'smith' || n.role === 'merchant'));
         if (!genius) return;
@@ -46,7 +46,7 @@
             const dirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => {
               const nx = n.x + dx, ny = n.y + dy;
               if (nx < 0 || nx >= world.width || ny < 0 || ny >= world.height) return false;
-              return world.cells[ny * world.width + nx].base !== 'sea';
+              return canWalk(world.cells[ny * world.width + nx]);
             });
             if (dirs.length) {
               const [dx, dy] = pick(dirs);
