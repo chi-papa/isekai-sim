@@ -10,9 +10,11 @@
       let actors = [];
       let selectedIndex = 0;
 
+      const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
       function rollCheat() {
         const r = Math.random();
-        const rarity = r < 0.08 ? 'UR' : r < 0.25 ? 'SR' : r < 0.58 ? 'R' : 'N';
+        const rarity = r < 0.09 ? 'UR' : r < 0.26 ? 'SR' : r < 0.58 ? 'R' : 'N';
         const pool = DATA.cheats.filter(c => c.rarity === rarity);
         return pick(pool.length ? pool : DATA.cheats);
       }
@@ -22,25 +24,28 @@
         k.emit('world:query', wReq);
         const world = wReq.result;
 
-        const nation = Math.random() < 0.82 ? pick(DATA.nations) : null;
+        // 各国にバラけさせて配置
+        const nation = slotIndex < DATA.nations.length && Math.random() < 0.88
+          ? DATA.nations[slotIndex]
+          : (Math.random() < 0.8 ? pick(DATA.nations) : null);
+
         const race = pick(DATA.races);
         const job = pick(DATA.jobs.filter(j => j.starter));
         const cheat = rollCheat();
-        const charaList = window.CHARA_LIST || [{ id: 'A', name: 'スタンダード' }];
+        const charaList = window.CHARA_LIST || [{ id: 'A' }];
         const chara = pick(charaList);
 
-        let wx = 2, wy = 2;
+        let x = 4, y = 5;
         if (world && world.cells.length) {
-          const candidates = nation
-            ? world.cells.filter(c => c.owner === nation.id)
+          const towns = nation
+            ? world.cells.filter(c => c.owner === nation.id && (c.overlay === 'capital' || c.overlay === 'town' || c.overlay === 'village'))
             : world.cells.filter(c => c.base !== 'sea');
-          const startCell = pick(candidates.length ? candidates : world.cells.filter(c => c.base !== 'sea'));
-          wx = startCell.x;
-          wy = startCell.y;
+          const cell = pick(towns.length ? towns : world.cells.filter(c => c.base !== 'sea'));
+          x = cell.x;
+          y = cell.y;
         }
 
-        const baseLife = randInt(race.lifespan[0], race.lifespan[1]);
-        const lifespan = Math.max(28, baseLife + (cheat.lifeMod || 0));
+        const lifespan = Math.max(30, randInt(race.lifespan[0], race.lifespan[1]) + (cheat.lifeMod || 0));
 
         return {
           slot: slotIndex,
@@ -52,23 +57,21 @@
           jobId: job.id,
           cheatId: cheat.id,
           religionId: nation ? nation.religionId : pick(DATA.religions).id,
-          faithLevel: 5,
-          guild: 'none', // none | adv | merch | bandit
-          guildRank: 'F',
-          guildPts: 0,
           stance: 'free',
           age: 0,
           lifespan,
           alive: true,
-          money: 60,
+          money: 120,
           bonusPower: 0,
+          weapon: null,       // { id, name, icon, power }
+          items: [],          // [{ id, name, icon, powerBonus }]
           power: 10,
-          wx, wy,
-          lx: randInt(1, 4),
-          ly: randInt(1, 3),
-          targetWx: null,
-          targetWy: null,
-          bubble: '✨転生!'
+          x, y,
+          targetX: null,
+          targetY: null,
+          stayTicks: 3,       // 町での滞在カウンタ
+          activity: '✨誕生', // 上部タブ用の行動アイコン
+          bubble: '✨'
         };
       }
 
@@ -76,9 +79,11 @@
         const race = DATA.races.find(r => r.id === a.raceId);
         const job = DATA.jobs.find(j => j.id === a.jobId);
         const cheat = DATA.cheats.find(c => c.id === a.cheatId);
-        const ageMod = a.age < 14 ? 0.5 : a.age >= 60 ? 0.78 : 1.0;
+        const ageMod = a.age < 12 ? 0.55 : a.age >= 62 ? 0.8 : 1.0;
+        const wPow = a.weapon ? a.weapon.power : 0;
+        const iPow = a.items.reduce((s, it) => s + (it.powerBonus || 0), 0);
         const base = (job?.basePower || 10) * (race?.powerMod || 1) * (cheat?.powerMod || 1);
-        a.power = Math.max(5, Math.round((base + a.bonusPower + a.guildPts * 0.25) * ageMod));
+        a.power = Math.max(5, Math.round((base + a.bonusPower + wPow + iPow) * ageMod));
       }
 
       function initRoster() {
@@ -90,184 +95,257 @@
         }
         selectedIndex = 0;
         k.emit('roster:updated', { actors, selectedIndex });
-        k.emit('news:push', { text: `4名の転生者が異世界の各国へ降り立った！タブで切り替えて観察できます。`, type: 'major' });
       }
 
-      function moveActor(a, world) {
-        // 目的地がある場合はそちらへ向かう
-        if (a.targetWx !== null && (a.wx !== a.targetWx || a.wy !== a.targetWy)) {
-          const dx = Math.sign(a.targetWx - a.wx);
-          const dy = Math.sign(a.targetWy - a.wy);
-          const candX = a.wx + dx, candY = a.wy + dy;
-          if (candX >= 0 && candX < world.width && candY >= 0 && candY < world.height) {
-            const dest = world.cells[candY * world.width + candX];
-            if (dest && dest.base !== 'sea') {
-              a.wx = candX;
-              a.wy = candY;
-              a.lx = randInt(1, world.localW - 2);
-              a.ly = randInt(1, world.localH - 2);
-              if (a.wx === a.targetWx && a.wy === a.targetWy) {
-                a.targetWx = null;
-                a.targetWy = null;
-                a.bubble = '📍到着';
-              }
+      // 町での買い物処理（武器・道具を自動購入）
+      function tryShopping(a) {
+        // より強い武器を買えるなら買う
+        const curPower = a.weapon ? a.weapon.power : 0;
+        const nextWeapon = DATA.weapons.find(w => w.power > curPower && a.money >= w.cost);
+        if (nextWeapon) {
+          a.money -= nextWeapon.cost;
+          a.weapon = { ...nextWeapon };
+          a.bubble = `${nextWeapon.icon}購入!`;
+          a.activity = `${nextWeapon.icon}買物`;
+          return true;
+        }
+        // 持っていない道具を買えるなら買う
+        const nextItem = DATA.items.find(it => !a.items.some(x => x.id === it.id) && a.money >= it.cost);
+        if (nextItem) {
+          a.money -= nextItem.cost;
+          a.items.push({ ...nextItem });
+          if (nextItem.lifeBonus) a.lifespan += nextItem.lifeBonus;
+          a.bubble = `${nextItem.icon}購入!`;
+          a.activity = `${nextItem.icon}買物`;
+          return true;
+        }
+        return false;
+      }
+
+      // 町や村でのんびり過ごす日常行動
+      function doTownLife(a) {
+        if (tryShopping(a)) return;
+        const r = Math.random();
+        if (r < 0.25) {
+          a.bonusPower += 3;
+          a.bubble = '⚔️鍛錬';
+          a.activity = '⚔️鍛錬';
+        } else if (r < 0.5) {
+          a.bonusPower += 2;
+          a.money += 35;
+          a.bubble = '📖勉強';
+          a.activity = '📖勉強';
+        } else if (r < 0.72) {
+          a.money = Math.max(0, a.money - 15);
+          a.bubble = Math.random() < 0.5 ? '🍺酒場' : '🎲遊び';
+          a.activity = '🍺遊び';
+        } else if (r < 0.88) {
+          a.money += 65;
+          a.bubble = '💰仕事';
+          a.activity = '💰仕事';
+        } else {
+          a.bubble = '💤昼寝';
+          a.activity = '💤休憩';
+        }
+      }
+
+      function stepMove(a, world, nationState) {
+        // 1. 目的地が設定されている場合
+        if (a.targetX !== null && (a.x !== a.targetX || a.y !== a.targetY)) {
+          const dx = Math.sign(a.targetX - a.x);
+          const dy = Math.sign(a.targetY - a.y);
+          const nx = a.x + dx, ny = a.y + dy;
+          if (nx >= 0 && nx < world.width && ny >= 0 && ny < world.height && world.cells[ny * world.width + nx].base !== 'sea') {
+            a.x = nx;
+            a.y = ny;
+            a.activity = '🚶旅路';
+            if (a.x === a.targetX && a.y === a.targetY) {
+              a.targetX = null;
+              a.targetY = null;
+              a.stayTicks = 3;
+              a.bubble = '📍到着';
+            }
+            return;
+          }
+          a.targetX = null;
+          a.targetY = null;
+        }
+
+        const curCell = world.cells[a.y * world.width + a.x];
+        const isTown = ['capital', 'town', 'village', 'port'].includes(curCell.overlay);
+
+        // 2. 町や村に滞在中なら、数ターンは動かず町暮らしを観察させる
+        if (isTown && a.stayTicks > 0 && a.stance !== 'loyal') {
+          a.stayTicks -= 1;
+          doTownLife(a);
+          return;
+        }
+
+        // 3. 方針に応じた目的地決め（戦争中なら敵国境へ、冒険なら迷宮へ、無法ならアジトへ）
+        if (a.stance === 'loyal' && a.nationId && a.nationId !== 'bandit' && nationState) {
+          const warEnemies = DATA.nations.filter(n => n.id !== a.nationId && nationState.relations[relKey(a.nationId, n.id)] === 'war');
+          if (warEnemies.length && Math.random() < 0.5) {
+            const enemyTile = pick(world.cells.filter(c => warEnemies.some(e => e.id === c.owner) && c.overlay !== 'capital'));
+            if (enemyTile) {
+              a.targetX = enemyTile.x;
+              a.targetY = enemyTile.y;
+              a.activity = '⚔️出陣';
+              a.bubble = '⚔️出陣';
               return;
             }
           }
-          a.targetWx = null;
-          a.targetWy = null;
+        } else if (a.stance === 'guild' && Math.random() < 0.35) {
+          const d = pick(world.cells.filter(c => c.overlay === 'dungeon' || c.overlay === 'guild_adv'));
+          if (d) { a.targetX = d.x; a.targetY = d.y; }
+        } else if (a.stance === 'outlaw' && Math.random() < 0.35) {
+          const b = pick(world.cells.filter(c => c.overlay === 'bandit_camp'));
+          if (b) { a.targetX = b.x; a.targetY = b.y; }
         }
 
-        // 普段は区画内を歩き回り、端に着いたら隣接ワールド区画へ移動
-        const [dlx, dly] = pick([[1,0],[-1,0],[0,1],[0,-1]]);
-        const nlx = a.lx + dlx;
-        const nly = a.ly + dly;
-
-        if (nlx >= 0 && nlx < world.localW && nly >= 0 && nly < world.localH) {
-          a.lx = nlx;
-          a.ly = nly;
-        } else {
-          const dirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => {
-            const x = a.wx + dx, y = a.wy + dy;
-            if (x < 0 || x >= world.width || y < 0 || y >= world.height) return false;
-            return world.cells[y * world.width + x].base !== 'sea';
-          });
-          if (dirs.length) {
-            const [dx, dy] = pick(dirs);
-            a.wx += dx;
-            a.wy += dy;
-            a.lx = dx > 0 ? 0 : dx < 0 ? world.localW - 1 : clamp(a.lx, 0, world.localW - 1);
-            a.ly = dy > 0 ? 0 : dy < 0 ? world.localH - 1 : clamp(a.ly, 0, world.localH - 1);
+        // 4. 通常の隣接マス移動
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => {
+          const nx = a.x + dx, ny = a.y + dy;
+          if (nx < 0 || nx >= world.width || ny < 0 || ny >= world.height) return false;
+          return world.cells[ny * world.width + nx].base !== 'sea';
+        });
+        if (dirs.length) {
+          const [dx, dy] = pick(dirs);
+          a.x += dx;
+          a.y += dy;
+          const nextCell = world.cells[a.y * world.width + a.x];
+          if (['capital', 'town', 'village', 'port'].includes(nextCell.overlay)) {
+            a.stayTicks = randInt(3, 5);
           }
+          a.activity = '🚶移動';
         }
       }
 
-      function processTileAction(a, world, npcs) {
-        const cell = world.cells[a.wy * world.width + a.wx];
-        const lReq = { wx: a.wx, wy: a.wy };
-        k.emit('world:queryLocal', lReq);
-        const localTile = lReq.result?.tiles[a.ly * world.localW + a.lx];
-        const ov = (localTile && localTile.overlay) || cell.overlay;
-
-        // 収入計算
+      function processInteractions(a, world, nationState, npcs) {
+        const cell = world.cells[a.y * world.width + a.x];
         const job = DATA.jobs.find(j => j.id === a.jobId);
         const cheat = DATA.cheats.find(c => c.id === a.cheatId);
-        const baseTile = (window.TERRAIN_TILES?.base || []).find(t => t.id === cell.base);
-        const earned = Math.round((job?.baseIncome || 30) * (cheat?.incomeMod || 1) * (baseTile?.incomeMod || 1) * (a.age < 14 ? 0.3 : 1));
-        a.money += earned;
+        a.money += Math.round((job?.baseIncome || 35) * (cheat?.incomeMod || 1) * (a.age < 12 ? 0.3 : 1));
 
-        // 1. 同一区画のNPCとの遭遇
-        const metNpc = npcs.find(n => n.wx === a.wx && n.wy === a.wy);
-        if (metNpc && Math.random() < 0.45) {
-          if (metNpc.role === 'genius') {
-            a.bonusPower += 12;
-            a.bubble = `💬${metNpc.name}`;
-            k.emit('news:push', { text: `【邂逅】${a.name}は${metNpc.name}から指導を受け戦力が向上！`, type: 'major' });
-            return;
-          } else if (metNpc.role === 'bandit' && a.guild !== 'bandit') {
-            if (a.power >= metNpc.power * 0.7) {
-              a.money += 180;
-              a.bonusPower += 6;
-              a.bubble = '⚔️山賊撃退';
-            } else {
-              a.money = Math.max(0, a.money - 90);
-              a.bubble = '💸追剥被害';
-            }
-            return;
-          } else if (metNpc.role === 'demon') {
-            if (a.power >= metNpc.power * 0.85) {
-              a.money += 800;
-              a.bonusPower += 25;
-              a.bubble = '🏆将校撃破!';
-              k.emit('news:push', { text: `【武勲】${a.name}が${metNpc.name}を撃退した！`, type: 'war' });
-            } else {
-              a.lifespan -= 2;
-              a.bubble = '🔥激戦撤退';
-            }
-            return;
+        // 1. 暴れる古龍との遭遇！
+        if (nationState?.dragon?.alive && Math.abs(nationState.dragon.x - a.x) <= 1 && Math.abs(nationState.dragon.y - a.y) <= 1) {
+          if (a.power * (0.85 + Math.random() * 0.4) >= nationState.dragon.power) {
+            a.money += 1200;
+            a.bonusPower += 30;
+            a.jobId = 'hero';
+            a.bubble = '🏆龍討伐!';
+            a.activity = '🐉討伐';
+            k.emit('dragon:slain', { slayerName: a.name });
+          } else {
+            a.lifespan -= 2;
+            a.bubble = '🔥龍襲来!';
+            a.activity = '🐉遭遇';
           }
-        }
-
-        // 2. 山賊落ち（無法者方針 or アジト滞在）
-        if ((a.stance === 'outlaw' || ov === 'bandit_camp') && a.age >= 15) {
-          if (a.guild !== 'bandit' && Math.random() < (a.stance === 'outlaw' ? 0.5 : 0.2)) {
-            a.nationId = 'bandit';
-            a.guild = 'bandit';
-            a.jobId = 'bandit';
-            a.bubble = '🏴‍☠️山賊落ち';
-            k.emit('news:push', { text: `【無法者】${a.name}は国を捨て、山賊団の一員となった！`, type: 'war' });
-            return;
-          }
-          if (a.guild === 'bandit') {
-            a.money += 140;
-            a.bonusPower += 3;
-            a.bubble = '🏴‍☠️略奪+140G';
-            return;
-          }
-        }
-
-        // 3. 施設イベント
-        if (ov === 'guild_adv' && a.age >= 14) {
-          if (a.guild === 'none') a.guild = 'adv';
-          a.guildPts += 14;
-          a.bonusPower += 4;
-          a.money += 90;
-          a.guildRank = a.guildPts >= 220 ? 'S' : a.guildPts >= 140 ? 'A' : a.guildPts >= 90 ? 'B' : a.guildPts >= 50 ? 'C' : a.guildPts >= 20 ? 'D' : 'E';
-          a.bubble = `📜依頼(${a.guildRank})`;
           return;
         }
-        if (ov === 'guild_merch' && a.age >= 14) {
-          if (a.guild === 'none') a.guild = 'merch';
-          a.money += 150;
-          a.bubble = '💰交易+150G';
+
+        // 2. 所属国が戦争中の敵領土に踏み込んだら直接制圧チャレンジ！
+        if (a.nationId && a.nationId !== 'bandit' && cell.owner && cell.owner !== a.nationId && cell.overlay !== 'capital') {
+          if (nationState?.relations[relKey(a.nationId, cell.owner)] === 'war') {
+            if (a.power >= 45 && Math.random() < 0.65) {
+              const myNat = DATA.nations.find(n => n.id === a.nationId);
+              k.emit('world:setOwner', { x: cell.x, y: cell.y, owner: a.nationId, religionId: myNat?.religionId });
+              a.bonusPower += 6;
+              a.money += 180;
+              a.bubble = '🏴制圧!';
+              a.activity = '🔥戦場';
+              k.emit('news:push', { text: `🏴【戦功】${a.name}が${myNat?.short}軍の先鋒として敵領土を制圧！`, type: 'war' });
+              if (a.power >= 65 && a.jobId !== 'hero') a.jobId = 'knight';
+              return;
+            }
+          }
+        }
+
+        // 3. NPCとの遭遇
+        const met = npcs.find(n => n.x === a.x && n.y === a.y);
+        if (met) {
+          if (met.role === 'genius' || met.role === 'smith') {
+            a.bonusPower += 10;
+            a.bubble = `💬${met.name.slice(0, 4)}`;
+            a.activity = '💬師事';
+            return;
+          }
+          if (met.role === 'merchant') {
+            a.money += 120;
+            a.bubble = '💰行商';
+            a.activity = '💰交易';
+            return;
+          }
+          if (met.role === 'bandit' && a.nationId !== 'bandit') {
+            if (a.power >= met.power * 0.7) {
+              a.money += 160;
+              a.bubble = '⚔️撃退';
+            } else {
+              a.money = Math.max(0, a.money - 80);
+              a.bubble = '💸追剥';
+            }
+            a.activity = '⚔️戦闘';
+            return;
+          }
+        }
+
+        // 4. 施設イベント
+        const ov = cell.overlay;
+        if (ov === 'dungeon' || ov === 'demon_gate') {
+          const reqPow = ov === 'demon_gate' ? 160 : 50;
+          if (a.power * (0.8 + Math.random() * 0.45) >= reqPow) {
+            a.bonusPower += ov === 'demon_gate' ? 15 : 7;
+            a.money += ov === 'demon_gate' ? 450 : 180;
+            a.bubble = '🕳️踏破!';
+          } else {
+            a.lifespan -= 1;
+            a.bubble = '💥撤退';
+          }
+          a.activity = '🕳️迷宮';
+          return;
+        }
+        if (ov === 'guild_adv') {
+          a.bonusPower += 5;
+          a.money += 110;
+          a.bubble = '📜依頼';
+          a.activity = '📜ギルド';
+          return;
+        }
+        if (ov === 'guild_merch') {
+          a.money += 160;
+          a.bubble = '💰商談';
+          a.activity = '💰交易';
           return;
         }
         if (ov === 'temple_sun' || ov === 'shrine_spirit' || ov === 'cult_altar') {
-          k.emit('religion:visitSite', { actor: a, overlay: ov, age: a.age });
+          k.emit('religion:visitSite', { actor: a, overlay: ov });
           return;
         }
-        if (ov === 'dungeon' || ov === 'demon_gate') {
-          const enemyPow = ov === 'demon_gate' ? 180 : 55;
-          if (a.power * (0.8 + Math.random() * 0.4) >= enemyPow) {
-            a.bonusPower += ov === 'demon_gate' ? 14 : 6;
-            a.money += ov === 'demon_gate' ? 400 : 130;
-            a.bubble = '⚔️踏破勝利!';
-          } else {
-            a.lifespan -= 1;
-            a.bubble = '💥深手撤退';
-          }
-          return;
-        }
-        if (ov === 'fortress' && a.nationId && a.nationId !== 'bandit') {
-          a.bonusPower += 5;
-          a.bubble = '🛡️国境防衛';
-          if (a.age >= 18 && a.power >= 55 && a.jobId !== 'knight' && a.jobId !== 'hero' && Math.random() < 0.25) {
-            a.jobId = 'knight';
-            a.bubble = '👑騎士叙任!';
-            k.emit('news:push', { text: `【叙任】${a.name}が国境防衛の功績で【騎士】へ昇格！`, type: 'major' });
-          }
-          return;
-        }
-        if (ov === 'capital' || ov === 'town' || ov === 'village') {
-          // 無所属ならその国へ帰属するチャンス
-          if (!a.nationId && cell.owner && a.stance !== 'outlaw' && Math.random() < 0.35) {
-            a.nationId = cell.owner;
-            const n = DATA.nations.find(x => x.id === cell.owner);
-            a.bubble = `🏳️${n ? n.name.slice(0, 4) : '入国'}`;
+        if (ov === 'bandit_camp' || a.stance === 'outlaw') {
+          if (a.nationId !== 'bandit' && a.age >= 15 && Math.random() < (a.stance === 'outlaw' ? 0.55 : 0.18)) {
+            a.nationId = 'bandit';
+            a.jobId = 'bandit';
+            a.bubble = '🏴‍☠️山賊';
+            a.activity = '🏴‍☠️山賊';
+            k.emit('news:push', { text: `🏴‍☠️${a.name}が国を捨て山賊団へ加入した！`, type: 'war' });
             return;
           }
-          a.bubble = Math.random() < 0.5 ? `💰+${earned}G` : '🍺酒場休憩';
-          return;
+          if (a.nationId === 'bandit') {
+            a.money += 140;
+            a.bubble = '🏴‍☠️略奪';
+            a.activity = '🏴‍☠️略奪';
+            return;
+          }
         }
-
-        // 通常移動時
-        if (Math.random() < 0.3) {
-          a.bonusPower += 2;
-          a.bubble = '⚔️魔物狩り';
+        // 無所属なら立ち寄った国へ帰属することがある
+        if (!a.nationId && cell.owner && a.stance !== 'outlaw' && Math.random() < 0.3) {
+          a.nationId = cell.owner;
+          const nat = DATA.nations.find(n => n.id === cell.owner);
+          a.bubble = '🏳️仕官';
+          k.emit('news:push', { text: `🏳️【仕官】${a.name}が${nat?.short}に所属！国の戦力が上昇。`, type: 'major' });
         }
       }
 
-      k.on('world:generate', () => initRoster());
+      k.on('world:generated', () => initRoster());
 
       k.on('roster:select', ({ index }) => {
         if (index < 0 || index >= actors.length) return;
@@ -280,7 +358,7 @@
         calcPower(a);
         actors[selectedIndex] = a;
         k.emit('roster:updated', { actors, selectedIndex });
-        k.emit('news:push', { text: `【転生】枠${selectedIndex + 1}に新たな転生者「${a.name}」が誕生！`, type: 'major' });
+        k.emit('news:push', { text: `✨枠${selectedIndex + 1}に新たな転生者「${a.name}」が降臨！`, type: 'major' });
       });
 
       k.on('roster:setStance', ({ stanceId }) => {
@@ -288,42 +366,69 @@
         if (!a || !a.alive) return;
         a.stance = stanceId;
         const st = DATA.stances.find(s => s.id === stanceId);
-        a.bubble = `🧭${st ? st.name : ''}`;
+        a.bubble = st ? st.name.split(' ')[0] : '🧭';
         k.emit('roster:updated', { actors, selectedIndex });
-        k.emit('ui:toast', { message: `${a.name}の方針を「${st?.name}」に変更` });
+        k.emit('ui:toast', { message: `方針を「${st?.name}」に変更` });
       });
 
-      k.on('roster:setDestination', ({ wx, wy }) => {
+      k.on('roster:setDestination', ({ x, y }) => {
         const a = actors[selectedIndex];
         if (!a || !a.alive) return;
-        a.targetWx = wx;
-        a.targetWy = wy;
-        a.bubble = '📍出発!';
+        a.targetX = x;
+        a.targetY = y;
+        a.stayTicks = 0;
+        a.bubble = '📍出発';
+        a.activity = '🚶旅路';
         k.emit('roster:updated', { actors, selectedIndex });
-        k.emit('ui:toast', { message: `${a.name}の目的地を (${wx},${wy}) に設定` });
       });
 
-      k.on('roster:applyMiracle', ({ miracleId }) => {
+      k.on('roster:applyMiracle', ({ miracleId, vfx, icon }) => {
         const a = actors[selectedIndex];
-        if (!a || !a.alive) return;
+        if (!a) return;
+
+        // マップ上に派手なエフェクトを発火
+        k.emit('god:vfx', { x: a.x, y: a.y, vfx, icon });
+
+        if (!a.alive && miracleId !== 'spark_war' && miracleId !== 'peace_bell' && miracleId !== 'summon_dragon') {
+          k.emit('ui:toast', { message: 'この転生者はすでに永眠しています' });
+          return;
+        }
 
         if (miracleId === 'revelation') {
-          a.bonusPower += 20;
-          a.jobId = a.power >= 80 ? 'hero' : 'knight';
-          a.bubble = '⚡天啓覚醒!';
-          k.emit('news:push', { text: `【神の奇跡】${a.name}に天啓が下り、戦力が飛躍した！`, type: 'god' });
+          a.bonusPower += 25;
+          a.jobId = a.power >= 85 ? 'hero' : 'knight';
+          a.bubble = '⚡天啓!';
+          a.activity = '⚡覚醒';
+          k.emit('news:push', { text: `⚡【神の天啓】${a.name}に雷が落ち戦力が激増！`, type: 'god' });
+        } else if (miracleId === 'divine_gear') {
+          a.weapon = { id: 'divine', name: '神の聖剣', icon: '✨🗡️', power: 95 };
+          a.bubble = '✨神器!';
+          a.activity = '🗡️神器';
+          k.emit('news:push', { text: `🗡️【神器授与】${a.name}に伝説の神器が授けられた！`, type: 'god' });
+        } else if (miracleId === 'gold_rain') {
+          a.money += 600;
+          a.bubble = '💰+600G!';
+          a.activity = '💰黄金';
+          k.emit('news:push', { text: `💰【金貨の雨】${a.name}の頭上に金貨が降り注いだ！`, type: 'god' });
         } else if (miracleId === 'life_gift') {
           a.lifespan += 20;
-          a.bubble = '💚寿命+20';
-          k.emit('news:push', { text: `【神の奇跡】${a.name}に生命の祝福が授けられた！`, type: 'god' });
-        } else if (miracleId === 'gold_rain') {
-          a.money += 500;
-          a.bubble = '✨+500G!';
-          k.emit('news:push', { text: `【神の奇跡】${a.name}の頭上に祝福の金貨(+500G)が降った！`, type: 'god' });
+          a.bubble = '💚+20年';
+          a.activity = '💚祝福';
+          k.emit('news:push', { text: `💚【生命の祝福】${a.name}の寿命が20年延びた！`, type: 'god' });
+        } else if (miracleId === 'spark_war') {
+          k.emit('god:sparkWar', { nationId: a.nationId });
         } else if (miracleId === 'peace_bell') {
-          actors.forEach(x => { if (x.alive) { x.faithLevel = Math.min(100, x.faithLevel + 15); x.bubble = '🔔平和'; } });
           k.emit('god:peace');
+        } else if (miracleId === 'summon_dragon') {
+          k.emit('god:summonDragon', { x: clamp(a.x + 1, 1, 18), y: clamp(a.y, 1, 12) });
+        } else if (miracleId === 'fate_meet') {
+          k.emit('npc:summonNear', { x: a.x, y: a.y });
+          a.bonusPower += 14;
+          a.bubble = '🌟邂逅!';
+          a.activity = '🤝邂逅';
+          k.emit('news:push', { text: `🤝【運命の邂逅】${a.name}の前に伝説の天才NPCが現れた！`, type: 'god' });
         }
+
         calcPower(a);
         k.emit('roster:updated', { actors, selectedIndex });
       });
@@ -334,9 +439,13 @@
         const world = wReq.result;
         if (!world || !actors.length) return;
 
-        const nReq = {};
-        k.emit('npc:query', nReq);
-        const npcs = nReq.result || [];
+        const natReq = {};
+        k.emit('nation:query', natReq);
+        const nationState = natReq.result;
+
+        const npcReq = {};
+        k.emit('npc:query', npcReq);
+        const npcs = npcReq.result || [];
 
         for (const a of actors) {
           if (!a.alive) continue;
@@ -345,13 +454,16 @@
 
           if (a.age >= a.lifespan) {
             a.alive = false;
-            a.bubble = '💀永眠';
-            k.emit('news:push', { text: `【永眠】${a.name}は${a.age}歳で波乱の生涯を閉じた。（「選択枠転生」で次世代へ）`, type: 'major' });
+            a.bubble = '💀';
+            a.activity = '💀永眠';
+            k.emit('news:push', { text: `💀${a.name}は${a.age}歳で永眠した。`, type: 'major' });
             continue;
           }
 
-          moveActor(a, world);
-          processTileAction(a, world, npcs);
+          stepMove(a, world, nationState);
+          if (!a.bubble) {
+            processInteractions(a, world, nationState, npcs);
+          }
           calcPower(a);
         }
 
