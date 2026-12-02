@@ -16,19 +16,21 @@
     </div>
     <div class="header-actions">
       <button id="btn-view-mode" class="primary">🗺️俯瞰</button>
+      <button id="btn-badges" title="通行・防御バッジ切替">🛡️</button>
       <button id="btn-power-map">⚔️勢力</button>
-      <button id="btn-save">💾</button>
-      <button id="btn-reset">🔄</button>
+      <button id="btn-legend" title="地形図鑑">📖</button>
+      <button id="btn-save" title="保存">💾</button>
+      <button id="btn-reset" title="世界再生成">🔄</button>
     </div>
   </header>
 
-  <!-- リアルタイム国家勢力図バー（領土面積の割合を常時可視化） -->
+  <!-- リアルタイム国家勢力図バー -->
   <div class="power-share-bar" id="ui-power-bar" title="各国の領土面積割合"></div>
 
-  <!-- 転生者4名の切替タブ（他の子が今なにしてるかアイコンで一覧） -->
+  <!-- 転生者4名の切替タブ -->
   <nav class="roster-bar" id="ui-roster-bar"></nav>
 
-  <!-- メイン：広大な20×14マップ（カメラ追従 ⇔ 世界俯瞰） -->
+  <!-- メイン：20×14マップ（カメラ追従 ⇔ 世界俯瞰） -->
   <main class="map-viewport" id="map-viewport">
     <div class="map-world-canvas" id="map-world-canvas">
       <div class="world-grid" id="grid-world"></div>
@@ -36,13 +38,11 @@
       <div class="actor-layer" id="actor-layer"></div>
     </div>
 
-    <!-- マップ上部フローティングHUD（最小限の情報） -->
     <div class="hud-top">
       <span class="hud-chip" id="ui-loc-chip">📍 -</span>
-      <span class="hud-chip god" id="ui-faith-chip">⚡神力 40</span>
+      <span class="hud-chip god" id="ui-faith-chip">⚡神力 50</span>
     </div>
 
-    <!-- マップ下部フローティングHUD（選択中転生者の装備・所持金・状態） -->
     <div class="hud-bottom" id="ui-focus-card">
       <div class="hud-row">
         <span class="rarity-pill rarity-N" id="ui-rarity">N</span>
@@ -58,18 +58,17 @@
       </div>
     </div>
 
-    <!-- 神の介入・全画面VFXオーバーレイ -->
     <div class="screen-vfx" id="screen-vfx"></div>
   </main>
 
-  <!-- 1行アイコンティッカー（タップで年表ドロワー） -->
+  <!-- 1行アイコンティッカー -->
   <section class="ticker-bar" id="btn-log-drawer">
     <span class="ticker-dot"></span>
     <div class="ticker-text" id="ui-ticker">異世界が創造されました…</div>
     <span class="ticker-more">▲</span>
   </section>
 
-  <!-- ドロワー1：神の介入（8種の奇跡） -->
+  <!-- ドロワー1：神の介入 -->
   <section class="drawer" id="drawer-god">
     <div class="drawer-head">
       <span>⚡ 神の介入（マップに直接奇跡を起こす）</span>
@@ -88,7 +87,7 @@
     <div class="btn-grid-2" id="ui-stance-list"></div>
   </section>
 
-  <!-- ドロワー3：国家勢力図・外交・宗教 -->
+  <!-- ドロワー3：国家勢力図 -->
   <section class="drawer" id="drawer-power">
     <div class="drawer-head">
       <span>⚔️ 国家勢力図・領土面積・転生者貢献</span>
@@ -97,7 +96,16 @@
     <div class="diplomacy-list" id="ui-diplomacy-list"></div>
   </section>
 
-  <!-- ドロワー4：履歴年表 -->
+  <!-- ドロワー4：地形図鑑（renderTerrainLegend 出力先） -->
+  <section class="drawer" id="drawer-legend">
+    <div class="drawer-head">
+      <span>📖 地形・拠点・パーツ図鑑（通行＆防御）</span>
+      <button class="drawer-close" data-close>✕</button>
+    </div>
+    <div class="legend-scroll" id="ui-legend-body"></div>
+  </section>
+
+  <!-- ドロワー5：履歴年表 -->
   <section class="drawer" id="drawer-log">
     <div class="drawer-head">
       <span>📜 世界年表</span>
@@ -119,7 +127,7 @@
 </div>
 <div class="toast" id="ui-toast"></div>
 
-<!-- コア＆タイル＆データ -->
+<!-- コア＆タイル(v2)＆データ -->
 <script src="js/kernel.js"></script>
 <script src="js/terrain-tiles.js"></script>
 <script src="js/data.js"></script>
