@@ -1,38 +1,42 @@
 (() => {
   'use strict';
 
-  const DATA = window.GAME_DATA;
-  const { pick } = window.GAME_UTIL;
+  const DATA = window.GAME_DATA || {};
+  const { pick } = window.GAME_UTIL || { pick: a => a[0] };
+  const FALLBACK_TERRAINS = [
+    { id: 'plain', name: '始まりの草原', desc: '穏やかな風吹く草原', incomeMod: 1.0, powerMod: 1.0, svg: '' }
+  ];
+  const getList = () => (Array.isArray(DATA.terrains) && DATA.terrains.length ? DATA.terrains : FALLBACK_TERRAINS);
   const COLS = 5;
 
   kernel.register('terrain', {
     init(k) {
-      let currentId = DATA.terrains[0].id;
-      let visitedIds = [];
-      let trail = [];
+      const list = getList();
+      let currentId = list[0].id;
+      let visitedIds = [currentId];
+      let trail = [currentId];
       let targetId = null;
 
-      const getTerrain = () => DATA.terrains.find(t => t.id === currentId) || DATA.terrains[0];
-      const getIndex = id => Math.max(0, DATA.terrains.findIndex(t => t.id === id));
+      const getTerrain = () => getList().find(t => t.id === currentId) || getList()[0];
+      const getIndex = id => Math.max(0, getList().findIndex(t => t.id === id));
 
-      // 5x4 グリッド上の隣接マス（上下左右＋斜め）を取得
       function getNeighbors(id) {
+        const terrains = getList();
         const idx = getIndex(id);
         const cx = idx % COLS;
         const cy = Math.floor(idx / COLS);
-        const list = [];
-        for (let i = 0; i < DATA.terrains.length; i++) {
+        const neighbors = [];
+        for (let i = 0; i < terrains.length; i++) {
           if (i === idx) continue;
           const x = i % COLS;
           const y = Math.floor(i / COLS);
           if (Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 1) {
-            list.push(DATA.terrains[i]);
+            neighbors.push(terrains[i]);
           }
         }
-        return list;
+        return neighbors.length ? neighbors : terrains;
       }
 
-      // 目的地に向かって1マス近づく
       function stepToward(fromId, toId) {
         const neighbors = getNeighbors(fromId);
         const toIdx = getIndex(toId);
@@ -46,7 +50,7 @@
           const db = Math.hypot((ib % COLS) - tx, Math.floor(ib / COLS) - ty);
           return da - db;
         });
-        return neighbors[0] || pick(DATA.terrains);
+        return neighbors[0] || pick(getList());
       }
 
       function notify(moved = false, prevTerrain = null) {
@@ -61,10 +65,11 @@
       }
 
       k.on('character:born', ({ country }) => {
+        const terrains = getList();
         const candidates = country && Array.isArray(country.startTerrains)
-          ? DATA.terrains.filter(t => country.startTerrains.includes(t.id))
-          : DATA.terrains;
-        const initial = pick(candidates.length ? candidates : DATA.terrains);
+          ? terrains.filter(t => country.startTerrains.includes(t.id))
+          : terrains;
+        const initial = pick(candidates.length ? candidates : terrains);
         currentId = initial.id;
         visitedIds = [initial.id];
         trail = [initial.id];
@@ -73,7 +78,7 @@
       });
 
       k.on('terrain:setTarget', ({ id }) => {
-        const dest = DATA.terrains.find(t => t.id === id);
+        const dest = getList().find(t => t.id === id);
         if (!dest) return;
         if (dest.id === currentId) {
           targetId = null;
@@ -87,13 +92,14 @@
       });
 
       k.on('life:aged', ({ age }) => {
+        const terrains = getList();
+        if (terrains.length <= 1) return;
+
         const stReq = {};
         k.emit('strategy:query', stReq);
         const baseRate = stReq.result ? (stReq.result.travelRate || 0.3) : 0.3;
-        // 目的地指定中は移動率アップ
         const travelRate = targetId ? Math.min(0.85, baseRate + 0.4) : Math.min(0.75, baseRate + 0.15);
 
-        // 1. 隣接マスへ移動
         if (age >= 4 && Math.random() < travelRate) {
           const prev = getTerrain();
           const next = targetId
@@ -122,7 +128,7 @@
             k.emit('log:push', {
               age,
               text: isFirst
-                ? `【新天地発見】『${prev.name}』から『${next.name}』へ足を踏み入れた！（踏破 ${visitedIds.length}/${DATA.terrains.length}）`
+                ? `【新天地発見】『${prev.name}』から『${next.name}』へ足を踏み入れた！（踏破 ${visitedIds.length}/${terrains.length}）`
                 : `『${prev.name}』を離れ、『${next.name}』へと移動した。`,
               type: isFirst ? 'major' : 'normal'
             });
@@ -130,9 +136,9 @@
           return;
         }
 
-        // 2. 現在地の地形イベント発生（約25%）
         if (age >= 8 && Math.random() < 0.25) {
           const t = getTerrain();
+          if (!t.eventText) return;
           let suffix = '';
           if (t.moneyBonus) {
             k.emit('economy:addMoney', { amount: t.moneyBonus });
