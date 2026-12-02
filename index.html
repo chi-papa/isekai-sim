@@ -11,6 +11,7 @@
   <header>
     <h1>異世界転生観察録</h1>
     <div class="header-actions">
+      <button id="btn-map-toggle" class="active">地図</button>
       <button id="btn-save">保存</button>
       <button id="btn-reset">初期化</button>
     </div>
@@ -51,25 +52,32 @@
     <div class="affinity-tag" id="ui-affinity">相性: 普通 (x1.00)</div>
   </section>
 
-  <!-- 地形バー（20種アイコン対応） -->
-  <section class="terrain-bar">
-    <div class="terrain-icon" id="ui-terrain-icon"></div>
-    <div class="terrain-info">
-      <div class="terrain-head">
-        <span class="terrain-label">現在地</span>
-        <b id="ui-terrain-name">-</b>
-      </div>
-      <div class="terrain-desc" id="ui-terrain-desc">各地を巡りながら暮らしている</div>
-    </div>
-    <div class="terrain-mod" id="ui-terrain-mod">補正なし</div>
-  </section>
-
   <!-- 第2段階：戦力・魔王脅威度・神力 -->
   <section class="world-bar">
     <div class="w-stat"><span>戦力</span><b id="ui-power">10</b></div>
     <div class="w-stat"><span>討伐</span><b id="ui-wins">0</b></div>
     <div class="w-stat danger"><span>魔王軍</span><b id="ui-demon">0%</b></div>
     <div class="w-stat god"><span>神力</span><b id="ui-faith">30</b></div>
+  </section>
+
+  <!-- ワールドマップ＆移動ビュー（5x4 地形グリッド） -->
+  <section class="map-panel" id="ui-map-panel">
+    <div class="map-header">
+      <div class="map-current">
+        <span class="map-badge">現在地</span>
+        <b id="ui-terrain-name">-</b>
+        <span class="map-mod" id="ui-terrain-mod">補正なし</span>
+      </div>
+      <div class="map-progress">踏破 <b id="ui-map-visited">1</b>/20</div>
+    </div>
+    <div class="world-map-wrap">
+      <div class="world-map-grid" id="ui-world-map"></div>
+      <svg class="map-trail-svg" id="ui-map-trail" viewBox="0 0 500 200" preserveAspectRatio="none"></svg>
+      <div class="map-pawn" id="ui-map-pawn"></div>
+    </div>
+    <div class="map-footer">
+      <span id="ui-terrain-desc">マップのマスをタップすると目的地を指定できます</span>
+    </div>
   </section>
 
   <!-- イベントログ -->
