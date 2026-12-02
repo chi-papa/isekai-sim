@@ -11,6 +11,7 @@
       let selectedIndex = 0;
 
       const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+      const canWalk = cell => cell && (cell.passable === 'free' || cell.passable === 'slow');
 
       function rollCheat() {
         const r = Math.random();
@@ -24,7 +25,6 @@
         k.emit('world:query', wReq);
         const world = wReq.result;
 
-        // 各国にバラけさせて配置
         const nation = slotIndex < DATA.nations.length && Math.random() < 0.88
           ? DATA.nations[slotIndex]
           : (Math.random() < 0.8 ? pick(DATA.nations) : null);
@@ -38,11 +38,10 @@
         let x = 4, y = 5;
         if (world && world.cells.length) {
           const towns = nation
-            ? world.cells.filter(c => c.owner === nation.id && (c.overlay === 'capital' || c.overlay === 'town' || c.overlay === 'village'))
-            : world.cells.filter(c => c.base !== 'sea');
-          const cell = pick(towns.length ? towns : world.cells.filter(c => c.base !== 'sea'));
-          x = cell.x;
-          y = cell.y;
+            ? world.cells.filter(c => canWalk(c) && c.owner === nation.id && ['capital', 'town', 'village'].includes(c.overlay))
+            : world.cells.filter(c => canWalk(c));
+          const cell = pick(towns.length ? towns : world.cells.filter(c => canWalk(c)));
+          if (cell) { x = cell.x; y = cell.y; }
         }
 
         const lifespan = Math.max(30, randInt(race.lifespan[0], race.lifespan[1]) + (cheat.lifeMod || 0));
@@ -63,14 +62,14 @@
           alive: true,
           money: 120,
           bonusPower: 0,
-          weapon: null,       // { id, name, icon, power }
-          items: [],          // [{ id, name, icon, powerBonus }]
+          weapon: null,
+          items: [],
           power: 10,
           x, y,
           targetX: null,
           targetY: null,
-          stayTicks: 3,       // 町での滞在カウンタ
-          activity: '✨誕生', // 上部タブ用の行動アイコン
+          stayTicks: 3,
+          activity: '✨誕生',
           bubble: '✨'
         };
       }
@@ -97,9 +96,7 @@
         k.emit('roster:updated', { actors, selectedIndex });
       }
 
-      // 町での買い物処理（武器・道具を自動購入）
       function tryShopping(a) {
-        // より強い武器を買えるなら買う
         const curPower = a.weapon ? a.weapon.power : 0;
         const nextWeapon = DATA.weapons.find(w => w.power > curPower && a.money >= w.cost);
         if (nextWeapon) {
@@ -109,7 +106,6 @@
           a.activity = `${nextWeapon.icon}買物`;
           return true;
         }
-        // 持っていない道具を買えるなら買う
         const nextItem = DATA.items.find(it => !a.items.some(x => x.id === it.id) && a.money >= it.cost);
         if (nextItem) {
           a.money -= nextItem.cost;
@@ -122,7 +118,6 @@
         return false;
       }
 
-      // 町や村でのんびり過ごす日常行動
       function doTownLife(a) {
         if (tryShopping(a)) return;
         const r = Math.random();
@@ -150,14 +145,23 @@
       }
 
       function stepMove(a, world, nationState) {
-        // 1. 目的地が設定されている場合
-        if (a.targetX !== null && (a.x !== a.targetX || a.y !== a.targetY)) {
-          const dx = Math.sign(a.targetX - a.x);
-          const dy = Math.sign(a.targetY - a.y);
+        const walkDirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => {
           const nx = a.x + dx, ny = a.y + dy;
-          if (nx >= 0 && nx < world.width && ny >= 0 && ny < world.height && world.cells[ny * world.width + nx].base !== 'sea') {
-            a.x = nx;
-            a.y = ny;
+          if (nx < 0 || nx >= world.width || ny < 0 || ny >= world.height) return false;
+          return canWalk(world.cells[ny * world.width + nx]);
+        });
+
+        // 1. 目的地が設定されている場合（通行可能な隣接マスのうち最も近づく方向へ）
+        if (a.targetX !== null && (a.x !== a.targetX || a.y !== a.targetY)) {
+          if (walkDirs.length) {
+            walkDirs.sort((d1, d2) => {
+              const dist1 = Math.hypot((a.x + d1[0]) - a.targetX, (a.y + d1[1]) - a.targetY);
+              const dist2 = Math.hypot((a.x + d2[0]) - a.targetX, (a.y + d2[1]) - a.targetY);
+              return dist1 - dist2;
+            });
+            const [dx, dy] = walkDirs[0];
+            a.x += dx;
+            a.y += dy;
             a.activity = '🚶旅路';
             if (a.x === a.targetX && a.y === a.targetY) {
               a.targetX = null;
@@ -174,18 +178,18 @@
         const curCell = world.cells[a.y * world.width + a.x];
         const isTown = ['capital', 'town', 'village', 'port'].includes(curCell.overlay);
 
-        // 2. 町や村に滞在中なら、数ターンは動かず町暮らしを観察させる
+        // 2. 町・村滞在中の日常観察
         if (isTown && a.stayTicks > 0 && a.stance !== 'loyal') {
           a.stayTicks -= 1;
           doTownLife(a);
           return;
         }
 
-        // 3. 方針に応じた目的地決め（戦争中なら敵国境へ、冒険なら迷宮へ、無法ならアジトへ）
+        // 3. 方針に応じた目的地決定
         if (a.stance === 'loyal' && a.nationId && a.nationId !== 'bandit' && nationState) {
           const warEnemies = DATA.nations.filter(n => n.id !== a.nationId && nationState.relations[relKey(a.nationId, n.id)] === 'war');
           if (warEnemies.length && Math.random() < 0.5) {
-            const enemyTile = pick(world.cells.filter(c => warEnemies.some(e => e.id === c.owner) && c.overlay !== 'capital'));
+            const enemyTile = pick(world.cells.filter(c => canWalk(c) && warEnemies.some(e => e.id === c.owner) && c.overlay !== 'capital'));
             if (enemyTile) {
               a.targetX = enemyTile.x;
               a.targetY = enemyTile.y;
@@ -195,38 +199,34 @@
             }
           }
         } else if (a.stance === 'guild' && Math.random() < 0.35) {
-          const d = pick(world.cells.filter(c => c.overlay === 'dungeon' || c.overlay === 'guild_adv'));
+          const d = pick(world.cells.filter(c => canWalk(c) && (c.overlay === 'dungeon' || c.overlay === 'guild_adv')));
           if (d) { a.targetX = d.x; a.targetY = d.y; }
         } else if (a.stance === 'outlaw' && Math.random() < 0.35) {
-          const b = pick(world.cells.filter(c => c.overlay === 'bandit_camp'));
+          const b = pick(world.cells.filter(c => canWalk(c) && c.overlay === 'bandit_camp'));
           if (b) { a.targetX = b.x; a.targetY = b.y; }
         }
 
-        // 4. 通常の隣接マス移動
-        const dirs = [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => {
-          const nx = a.x + dx, ny = a.y + dy;
-          if (nx < 0 || nx >= world.width || ny < 0 || ny >= world.height) return false;
-          return world.cells[ny * world.width + nx].base !== 'sea';
-        });
-        if (dirs.length) {
-          const [dx, dy] = pick(dirs);
+        // 4. 通常の隣接マス移動（橋や平地を優先し、通行不可マスは避ける）
+        if (walkDirs.length) {
+          const [dx, dy] = pick(walkDirs);
           a.x += dx;
           a.y += dy;
           const nextCell = world.cells[a.y * world.width + a.x];
           if (['capital', 'town', 'village', 'port'].includes(nextCell.overlay)) {
             a.stayTicks = randInt(3, 5);
           }
-          a.activity = '🚶移動';
+          a.activity = nextCell.overlay === 'bridge' ? '🌉渡河' : '🚶移動';
         }
       }
 
       function processInteractions(a, world, nationState, npcs) {
         const cell = world.cells[a.y * world.width + a.x];
+        const tileInfo = typeof window.getTerrainTile === 'function' ? window.getTerrainTile(cell.base) : { incomeMod: 1 };
         const job = DATA.jobs.find(j => j.id === a.jobId);
         const cheat = DATA.cheats.find(c => c.id === a.cheatId);
-        a.money += Math.round((job?.baseIncome || 35) * (cheat?.incomeMod || 1) * (a.age < 12 ? 0.3 : 1));
+        a.money += Math.round((job?.baseIncome || 35) * (cheat?.incomeMod || 1) * (tileInfo.incomeMod || 1) * (a.age < 12 ? 0.3 : 1));
 
-        // 1. 暴れる古龍との遭遇！
+        // 1. 古龍との遭遇
         if (nationState?.dragon?.alive && Math.abs(nationState.dragon.x - a.x) <= 1 && Math.abs(nationState.dragon.y - a.y) <= 1) {
           if (a.power * (0.85 + Math.random() * 0.4) >= nationState.dragon.power) {
             a.money += 1200;
@@ -243,17 +243,18 @@
           return;
         }
 
-        // 2. 所属国が戦争中の敵領土に踏み込んだら直接制圧チャレンジ！
+        // 2. 戦争中の敵領土の直接制圧（地形の defense 防御力も加味）
         if (a.nationId && a.nationId !== 'bandit' && cell.owner && cell.owner !== a.nationId && cell.overlay !== 'capital') {
           if (nationState?.relations[relKey(a.nationId, cell.owner)] === 'war') {
-            if (a.power >= 45 && Math.random() < 0.65) {
+            const reqPow = 40 + (cell.defense || 0) * 14;
+            if (a.power >= reqPow && Math.random() < 0.65) {
               const myNat = DATA.nations.find(n => n.id === a.nationId);
               k.emit('world:setOwner', { x: cell.x, y: cell.y, owner: a.nationId, religionId: myNat?.religionId });
               a.bonusPower += 6;
               a.money += 180;
               a.bubble = '🏴制圧!';
               a.activity = '🔥戦場';
-              k.emit('news:push', { text: `🏴【戦功】${a.name}が${myNat?.short}軍の先鋒として敵領土を制圧！`, type: 'war' });
+              k.emit('news:push', { text: `🏴【戦功】${a.name}が${myNat?.short}の先鋒として敵領土を制圧！`, type: 'war' });
               if (a.power >= 65 && a.jobId !== 'hero') a.jobId = 'knight';
               return;
             }
@@ -288,13 +289,12 @@
           }
         }
 
-        // 4. 施設イベント
+        // 4. 施設・パーツイベント
         const ov = cell.overlay;
-        if (ov === 'dungeon' || ov === 'demon_gate') {
-          const reqPow = ov === 'demon_gate' ? 160 : 50;
-          if (a.power * (0.8 + Math.random() * 0.45) >= reqPow) {
-            a.bonusPower += ov === 'demon_gate' ? 15 : 7;
-            a.money += ov === 'demon_gate' ? 450 : 180;
+        if (ov === 'dungeon') {
+          if (a.power * (0.8 + Math.random() * 0.45) >= 52) {
+            a.bonusPower += 7;
+            a.money += 180;
             a.bubble = '🕳️踏破!';
           } else {
             a.lifespan -= 1;
@@ -336,7 +336,22 @@
             return;
           }
         }
-        // 無所属なら立ち寄った国へ帰属することがある
+
+        // 配置パーツ（薬草茂み・畑）によるミニ日常イベント
+        const objs = cell.objects || [];
+        if (objs.some(o => o.id === 'bush') && Math.random() < 0.35) {
+          a.money += 45;
+          a.bubble = '🌿薬草採取';
+          a.activity = '🌿採取';
+          return;
+        }
+        if (objs.some(o => o.id === 'field') && Math.random() < 0.35) {
+          a.money += 50;
+          a.bubble = '🌾収穫手伝';
+          a.activity = '🌾農作業';
+          return;
+        }
+
         if (!a.nationId && cell.owner && a.stance !== 'outlaw' && Math.random() < 0.3) {
           a.nationId = cell.owner;
           const nat = DATA.nations.find(n => n.id === cell.owner);
@@ -374,6 +389,14 @@
       k.on('roster:setDestination', ({ x, y }) => {
         const a = actors[selectedIndex];
         if (!a || !a.alive) return;
+        const wReq = {};
+        k.emit('world:query', wReq);
+        const dest = wReq.result?.cells[y * wReq.result.width + x];
+        if (dest && !canWalk(dest)) {
+          const info = window.TERRAIN_META?.PASS_INFO?.[dest.passable];
+          k.emit('ui:toast', { message: `そこは「${info ? info.label : '通行不可'}」です` });
+          return;
+        }
         a.targetX = x;
         a.targetY = y;
         a.stayTicks = 0;
@@ -386,7 +409,6 @@
         const a = actors[selectedIndex];
         if (!a) return;
 
-        // マップ上に派手なエフェクトを発火
         k.emit('god:vfx', { x: a.x, y: a.y, vfx, icon });
 
         if (!a.alive && miracleId !== 'spark_war' && miracleId !== 'peace_bell' && miracleId !== 'summon_dragon') {
