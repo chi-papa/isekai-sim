@@ -12,20 +12,22 @@
       let world = null;
       let sim = null;
       let dpr = 1;
-      let zoom = 4; // 1タイル32px（ドット絵が映える観察ズーム）
+      let zoom = 4;
       let S = 4;
-      let camX = 0, camY = 0;
+      let camX = 0, camY = 0; // サブピクセル精度（ワールド座標で丸めない！）
       let followCamera = true;
       let blinkOn = true;
-      let fxList = []; // パーティクル＆フローティング文字
-      let shakeFrames = 0;
+      let fxList = [];
+      let shakeTime = 0;
+      let lastFrameTime = performance.now();
+      let lastMmDraw = 0;
 
       setInterval(() => { blinkOn = !blinkOn; }, 480);
 
       function resize() {
-        dpr = Math.max(1, Math.round(devicePixelRatio || 1));
-        cv.width = innerWidth * dpr;
-        cv.height = innerHeight * dpr;
+        dpr = Math.max(1, Math.min(3, devicePixelRatio || 1));
+        cv.width = Math.round(innerWidth * dpr);
+        cv.height = Math.round(innerHeight * dpr);
         S = zoom * dpr;
       }
 
@@ -52,10 +54,10 @@
       function spawnFx({ type, x, y, text, color }) {
         fxList.push({
           type, x, y, text: text || "", color: color || "#ffd400",
-          age: 0, maxAge: type === "thunder" || type === "classup" ? 55 : 40
+          age: 0, maxAge: (type === "meteor" || type === "volcano" || type === "classup") ? 1.15 : 0.75
         });
-        if (type === "thunder" || type === "explosion" || type === "classup") {
-          shakeFrames = 12;
+        if (type === "meteor" || type === "volcano" || type === "explosion" || type === "classup") {
+          shakeTime = 0.25;
         }
       }
 
@@ -64,13 +66,22 @@
         const base = world.getMinimapBase();
         if (base) mx.putImageData(base, 0, 0);
 
+        // 隕石跡（ピンク点）と火山（橙点）
+        for (const lm of world.landmarks) {
+          if (lm.type === "meteor") {
+            mx.fillStyle = "#ff6b81";
+            mx.fillRect((lm.x >> 2) - 1, (lm.y >> 2) - 1, 3, 3);
+          } else if (lm.type === "volcano") {
+            mx.fillStyle = "#ff7b29";
+            mx.fillRect((lm.x >> 2) - 1, (lm.y >> 2) - 1, 2, 2);
+          }
+        }
+
         if (sim) {
-          // ドラゴン（赤点）
           mx.fillStyle = "#ff2d2d";
           for (const d of sim.dragons) {
             if (d.alive) mx.fillRect((d.x >> 2) - 1, (d.y >> 2) - 1, 3, 3);
           }
-          // ライバル（黄点）と主役（白点）
           for (const h of sim.heroes) {
             if (!h.alive) continue;
             mx.fillStyle = h.isMain ? "#ffffff" : "#ffd400";
@@ -79,41 +90,62 @@
         }
       }
 
-      function drawFx(ix, iy, TS) {
+      function drawFx(camPxX, camPxY, TS, dt) {
         const next = [];
         for (const f of fxList) {
-          f.age++;
+          f.age += dt;
           if (f.age > f.maxAge) continue;
           next.push(f);
 
           const t = f.age / f.maxAge;
-          const sx = (f.x * TS + 4 - ix) * S;
-          const sy = (f.y * TS + 4 - iy) * S;
+          const sx = (f.x * TS + 4) * S - camPxX;
+          const sy = (f.y * TS + 4) * S - camPxY;
 
           ctx.save();
-          ctx.globalAlpha = 1 - t;
+          ctx.globalAlpha = Math.max(0, 1 - t);
 
-          if (f.type === "thunder") {
-            ctx.strokeStyle = "#fff3a0";
-            ctx.lineWidth = Math.max(2, 3 * S * (1 - t));
+          if (f.type === "meteor") {
+            // 斜め上空から隕石が降下し着弾衝撃波
+            const fly = Math.max(0, 1 - t * 3);
+            ctx.strokeStyle = "#ff85a2";
+            ctx.lineWidth = Math.max(3, 5 * S * (1 - t));
             ctx.beginPath();
-            ctx.moveTo(sx, 0);
-            ctx.lineTo(sx - 8 * S, sy * 0.45);
-            ctx.lineTo(sx + 6 * S, sy * 0.72);
+            ctx.moveTo(sx + 60 * S * fly, sy - 90 * S * fly);
             ctx.lineTo(sx, sy);
             ctx.stroke();
-            ctx.fillStyle = "rgba(255,240,140,0.5)";
+            ctx.fillStyle = "rgba(255,90,120,0.5)";
             ctx.beginPath();
-            ctx.arc(sx, sy, (8 + t * 22) * S, 0, Math.PI * 2);
+            ctx.arc(sx, sy, (8 + t * 34) * S, 0, Math.PI * 2);
             ctx.fill();
+          } else if (f.type === "volcano") {
+            ctx.fillStyle = "rgba(255,100,40,0.48)";
+            ctx.beginPath();
+            ctx.arc(sx, sy, (6 + t * 30) * S, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#ffdd55";
+            ctx.lineWidth = 2.5 * dpr;
+            ctx.beginPath();
+            ctx.arc(sx, sy, (10 + t * 24) * S, 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (f.type === "magic") {
+            ctx.strokeStyle = f.color;
+            ctx.lineWidth = 2.5 * dpr;
+            ctx.beginPath();
+            ctx.arc(sx, sy, (4 + t * 18) * S, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = f.color;
+            for (let i = 0; i < 6; i++) {
+              const a = (Math.PI * 2 * i) / 6 + t * 4;
+              ctx.fillRect(sx + Math.cos(a) * t * 14 * S, sy + Math.sin(a) * t * 14 * S, 2 * dpr, 2 * dpr);
+            }
           } else if (f.type === "classup" || f.type === "levelup" || f.type === "heal") {
-            const col = f.type === "heal" ? "rgba(76,217,123,0.45)" : f.type === "classup" ? "rgba(255,212,0,0.48)" : "rgba(85,214,255,0.4)";
+            const col = f.type === "heal" ? "rgba(76,217,123,0.42)" : f.type === "classup" ? "rgba(255,212,0,0.48)" : "rgba(85,214,255,0.4)";
             ctx.fillStyle = col;
-            ctx.fillRect(sx - 6 * S * (1 - t * 0.4), sy - 50 * S, 12 * S * (1 - t * 0.4), 56 * S);
+            ctx.fillRect(sx - 6 * S * (1 - t * 0.3), sy - 44 * S, 12 * S * (1 - t * 0.3), 50 * S);
             ctx.strokeStyle = f.color;
             ctx.lineWidth = 2 * dpr;
             ctx.beginPath();
-            ctx.arc(sx, sy, (4 + t * 18) * S, 0, Math.PI * 2);
+            ctx.arc(sx, sy, (4 + t * 16) * S, 0, Math.PI * 2);
             ctx.stroke();
           } else if (f.type === "explosion" || f.type === "ping") {
             ctx.strokeStyle = f.color;
@@ -122,8 +154,8 @@
             ctx.arc(sx, sy, (3 + t * 20) * S, 0, Math.PI * 2);
             ctx.stroke();
           } else if (f.type === "slash") {
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 2.2 * dpr;
+            ctx.strokeStyle = f.color || "#ffffff";
+            ctx.lineWidth = 2.5 * dpr;
             ctx.beginPath();
             ctx.moveTo(sx - 7 * S, sy - 7 * S);
             ctx.lineTo(sx + 7 * S, sy + 7 * S);
@@ -131,7 +163,7 @@
           }
 
           if (f.text) {
-            ctx.font = `800 ${Math.max(11, 4.2 * S)}px system-ui, sans-serif`;
+            ctx.font = `800 ${Math.max(11, 3.8 * S)}px system-ui, sans-serif`;
             ctx.textAlign = "center";
             ctx.fillStyle = "#000000";
             ctx.fillText(f.text, sx + dpr, sy - (8 + t * 16) * S + dpr);
@@ -143,98 +175,111 @@
         fxList = next;
       }
 
-      function frame() {
+      function frame(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
         if (world) {
           const { W, H, TS, CP, NC, getChunk } = world;
+          // フレームレート非依存の滑らかな補間係数
+          const actorLerp = 1 - Math.exp(-7.5 * dt);
+          const camLerp   = 1 - Math.exp(-5.5 * dt);
 
-          // 滑らかな移動補間
           if (sim) {
-            for (const h of sim.heroes) { h.rx += (h.x - h.rx) * 0.16; h.ry += (h.y - h.ry) * 0.16; }
-            for (const n of sim.npcs) { n.rx += (n.x - n.rx) * 0.14; n.ry += (n.y - n.ry) * 0.14; }
-            for (const m of sim.monsters) { if (m.alive) { m.rx += (m.x - m.rx) * 0.14; m.ry += (m.y - m.ry) * 0.14; } }
-            for (const d of sim.dragons) { if (d.alive) { d.rx += (d.x - d.rx) * 0.1; d.ry += (d.y - d.ry) * 0.1; } }
+            for (const h of sim.heroes) { h.rx += (h.x - h.rx) * actorLerp; h.ry += (h.y - h.ry) * actorLerp; }
+            for (const n of sim.npcs) { n.rx += (n.x - n.rx) * actorLerp; n.ry += (n.y - n.ry) * actorLerp; }
+            for (const m of sim.monsters) { if (m.alive) { m.rx += (m.x - m.rx) * actorLerp; m.ry += (m.y - m.ry) * actorLerp; } }
+            for (const d of sim.dragons) { if (d.alive) { d.rx += (d.x - d.rx) * actorLerp * 0.7; d.ry += (d.y - d.ry) * actorLerp * 0.7; } }
 
-            // 追従カメラ（観察中のキャラへスッと追従）
             if (followCamera && sim.heroes[sim.focusIdx]) {
               const fh = sim.heroes[sim.focusIdx];
               const vw = cv.width / S, vh = cv.height / S;
               const targetCamX = fh.rx * TS + 4 - vw / 2;
               const targetCamY = fh.ry * TS + 4 - vh / 2;
-              camX += (targetCamX - camX) * 0.12;
-              camY += (targetCamY - camY) * 0.12;
+              camX += (targetCamX - camX) * camLerp;
+              camY += (targetCamY - camY) * camLerp;
             }
           }
 
           clampCam();
-          const shakeX = shakeFrames > 0 ? ((Math.random() - 0.5) * 4) : 0;
-          const shakeY = shakeFrames > 0 ? ((Math.random() - 0.5) * 4) : 0;
-          if (shakeFrames > 0) shakeFrames--;
+          let shX = 0, shY = 0;
+          if (shakeTime > 0) {
+            shakeTime = Math.max(0, shakeTime - dt);
+            shX = (Math.random() - 0.5) * 6 * dpr;
+            shY = (Math.random() - 0.5) * 6 * dpr;
+          }
 
-          const ix = Math.round(camX + shakeX);
-          const iy = Math.round(camY + shakeY);
+          // ★ガタつき防止の核心：ワールド座標ではなく最終スクリーン物理ピクセル単位(1px)で整列
+          const camPxX = Math.round(camX * S + shX);
+          const camPxY = Math.round(camY * S + shY);
           const vw = cv.width / S, vh = cv.height / S;
 
           ctx.imageSmoothingEnabled = false;
           ctx.fillStyle = "#0b0b14";
           ctx.fillRect(0, 0, cv.width, cv.height);
 
-          // 1. チャンク描画（地形＋領土＋国境線＋拠点）
-          const c0 = Math.max(0, Math.floor(ix / CP));
-          const c1 = Math.min(NC - 1, Math.floor((ix + vw) / CP));
-          const r0 = Math.max(0, Math.floor(iy / CP));
-          const r1 = Math.min(NC - 1, Math.floor((iy + vh) / CP));
+          // 1. チャンク描画（1pxオーバーラップで継ぎ目ゼロ＆ヌルヌル移動）
+          const c0 = Math.max(0, Math.floor(camX / CP));
+          const c1 = Math.min(NC - 1, Math.floor((camX + vw) / CP));
+          const r0 = Math.max(0, Math.floor(camY / CP));
+          const r1 = Math.min(NC - 1, Math.floor((camY + vh) / CP));
+          const chunkDrawSize = Math.ceil(CP * S) + 1;
+
           for (let cy = r0; cy <= r1; cy++) {
             for (let cx = c0; cx <= c1; cx++) {
-              ctx.drawImage(getChunk(cx, cy), (cx * CP - ix) * S, (cy * CP - iy) * S, CP * S, CP * S);
+              const dx = Math.floor(cx * CP * S - camPxX);
+              const dy = Math.floor(cy * CP * S - camPxY);
+              ctx.drawImage(getChunk(cx, cy), dx, dy, chunkDrawSize, chunkDrawSize);
             }
           }
 
-          const t0 = Math.floor(ix / TS) - 3, t1 = Math.ceil((ix + vw) / TS) + 3;
-          const u0 = Math.floor(iy / TS) - 3, u1 = Math.ceil((iy + vh) / TS) + 3;
+          const t0 = Math.floor(camX / TS) - 3, t1 = Math.ceil((camX + vw) / TS) + 3;
+          const u0 = Math.floor(camY / TS) - 3, u1 = Math.ceil((camY + vh) / TS) + 3;
 
-          // 2. 拠点ラベル（ズーム3以上で表示）
+          // 2. 拠点ラベル
           if (zoom >= 3) {
-            ctx.font = `700 ${Math.max(10, 2.7 * S)}px system-ui, sans-serif`;
+            ctx.font = `700 ${Math.max(10, 2.6 * S)}px system-ui, sans-serif`;
             ctx.textAlign = "center";
             for (const lm of world.landmarks) {
               if (lm.x < t0 || lm.x > t1 || lm.y < u0 || lm.y > u1) continue;
-              const sx = (lm.x * TS + 4 - ix) * S;
-              const sy = (lm.y * TS + 14 - iy) * S;
-              ctx.fillStyle = "rgba(0,0,0,0.75)";
+              const sx = (lm.x * TS + 4) * S - camPxX;
+              const sy = (lm.y * TS + 14) * S - camPxY;
+              ctx.fillStyle = "rgba(0,0,0,0.78)";
               ctx.fillText(lm.name, sx + dpr, sy + dpr);
-              ctx.fillStyle = lm.type === "capital" ? "#ffe478" : "#e8f0ff";
+              ctx.fillStyle = lm.type === "capital" ? "#ffe478" : lm.type === "meteor" ? "#ff85a2" : lm.type === "volcano" ? "#ff9f43" : "#e8f0ff";
               ctx.fillText(lm.name, sx, sy);
             }
           }
 
           if (sim && window.SPRITES) {
             const SP = window.SPRITES;
+            const s12 = Math.round(12 * S);
 
-            // 3. 中立NPC（12×12 灰リング）
+            // 3. 中立NPC
             for (const n of sim.npcs) {
               if (n.rx < t0 || n.rx > t1 || n.ry < u0 || n.ry > u1) continue;
               const spr = SP.getJobSprite(n.jobId, undefined, { ring: SP.MK.neutral });
-              ctx.drawImage(spr, (n.rx * TS - 2 - ix) * S, (n.ry * TS - 2 - iy) * S, 12 * S, 12 * S);
+              ctx.drawImage(spr, Math.round((n.rx * TS - 2) * S - camPxX), Math.round((n.ry * TS - 2) * S - camPxY), s12, s12);
             }
 
-            // 4. モンスター（12×12 赤リング、ボスはやや大きめ）
+            // 4. モンスター
             for (const m of sim.monsters) {
               if (!m.alive || m.rx < t0 || m.rx > t1 || m.ry < u0 || m.ry > u1) continue;
               const spr = SP.getMonsterSprite(m.monIdx, m.rank, { ring: SP.MK.enemy });
               const sz = m.rank === 2 ? 15 : 12;
               const off = (sz - 8) / 2;
-              ctx.drawImage(spr, (m.rx * TS - off - ix) * S, (m.ry * TS - off - iy) * S, sz * S, sz * S);
+              ctx.drawImage(spr, Math.round((m.rx * TS - off) * S - camPxX), Math.round((m.ry * TS - off) * S - camPxY), Math.round(sz * S), Math.round(sz * S));
             }
 
             // 5. 16×16 ドラゴン
             for (const dr of sim.dragons) {
               if (!dr.alive || dr.rx < t0 || dr.rx > t1 || dr.ry < u0 || dr.ry > u1) continue;
               const dc = SP.DRAGON_CANVAS[dr.rank] || SP.DRAGON_CANVAS[1];
-              const bob = Math.sin(Date.now() * 0.008) * 1.5;
-              ctx.drawImage(dc, (dr.rx * TS - 6 - ix) * S, (dr.ry * TS - 8 + bob - iy) * S, 20 * S, 20 * S);
+              const bob = Math.sin(now * 0.008) * 1.4;
+              ctx.drawImage(dc, Math.round((dr.rx * TS - 6) * S - camPxX), Math.round((dr.ry * TS - 8 + bob) * S - camPxY), Math.round(20 * S), Math.round(20 * S));
             }
 
-            // 6. メイン1（水色リング＋赤い▼点滅）＋ライバル3（黄リング＋選択時は白枠）
+            // 6. メイン1 ＋ ライバル3
             for (const h of sim.heroes) {
               if (h.rx < t0 || h.rx > t1 || h.ry < u0 || h.ry > u1) continue;
               const isSel = h.slot === sim.focusIdx;
@@ -243,18 +288,17 @@
                 arrow: h.isMain && blinkOn,
                 sel: isSel
               });
-              const sx = (h.rx * TS - 2 - ix) * S;
-              const sy = (h.ry * TS - 2 - iy) * S;
+              const sx = Math.round((h.rx * TS - 2) * S - camPxX);
+              const sy = Math.round((h.ry * TS - 2) * S - camPxY);
               ctx.save();
               if (!h.alive) ctx.globalAlpha = 0.45;
-              ctx.drawImage(spr, sx, sy, 12 * S, 12 * S);
+              ctx.drawImage(spr, sx, sy, s12, s12);
               ctx.restore();
 
-              // 吹き出し（アイコン＆短いラベル）
               if (h.bubble) {
-                const bx = (h.rx * TS + 4 - ix) * S;
-                const by = (h.ry * TS - 6 - iy) * S;
-                ctx.font = `800 ${Math.max(10, 3.2 * S)}px system-ui, sans-serif`;
+                const bx = (h.rx * TS + 4) * S - camPxX;
+                const by = (h.ry * TS - 6) * S - camPxY;
+                ctx.font = `800 ${Math.max(10, 3.0 * S)}px system-ui, sans-serif`;
                 const tw = ctx.measureText(h.bubble).width + 10 * dpr;
                 const bh = 16 * dpr;
                 ctx.fillStyle = "rgba(18,16,32,0.9)";
@@ -271,20 +315,23 @@
             }
           }
 
-          // 7. エフェクト描画
-          drawFx(ix, iy, TS);
+          drawFx(camPxX, camPxY, TS, dt);
 
-          // 8. ミニマップ赤枠更新
+          // ミニマップの赤枠更新（ミニマップ本体は200ms間隔で間引き更新）
+          if (now - lastMmDraw > 200) {
+            drawMinimap();
+            lastMmDraw = now;
+          }
           const mw = 114;
-          vr.style.left = (ix / (W * TS)) * mw + "px";
-          vr.style.top = (iy / (H * TS)) * mw + "px";
+          vr.style.left = (camX / (W * TS)) * mw + "px";
+          vr.style.top = (camY / (H * TS)) * mw + "px";
           vr.style.width = Math.min(mw, (vw / (W * TS)) * mw) + "px";
           vr.style.height = Math.min(mw, (vh / (H * TS)) * mw) + "px";
         }
         requestAnimationFrame(frame);
       }
 
-      // ===== ドラッグパン・ピンチズーム・タップ移動 =====
+      // ドラッグパン・ピンチズーム・タップ誘導
       const pointers = new Map();
       let lastDist = 0, downX = 0, downY = 0, moved = false;
       const pDist = () => {
@@ -319,7 +366,6 @@
       };
       cv.onpointerup = cv.onpointercancel = e => {
         if (!moved && pointers.size === 1 && world) {
-          // 画面タップで主役の目的地を指定
           const tx = Math.floor((camX + (e.clientX * dpr) / S) / world.TS);
           const ty = Math.floor((camY + (e.clientY * dpr) / S) / world.TS);
           k.emit('sim:setManualTarget', { x: tx, y: ty });
@@ -329,7 +375,6 @@
       };
       cv.onwheel = e => { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 1 : -1)); };
 
-      // ミニマップタップでカメラジャンプ
       document.getElementById("mw").onpointerdown = e => {
         if (e.target.id === "btn-recenter" || !world) return;
         followCamera = false;
@@ -338,10 +383,9 @@
         camY = ((e.clientY - r.top) / r.height) * world.H * world.TS - cv.height / S / 2;
       };
 
-      // イベント購読
       k.on('world:ready', w => { world = w; drawMinimap(); });
       k.on('world:territoryChanged', () => drawMinimap());
-      k.on('sim:updated', s => { sim = s; drawMinimap(); });
+      k.on('sim:updated', s => { sim = s; });
       k.on('fx:spawn', fx => spawnFx(fx));
       k.on('camera:zoom', ({ delta }) => setZoom(zoom + delta));
       k.on('camera:focus', ({ x, y, instant }) => {
