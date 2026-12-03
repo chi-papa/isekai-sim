@@ -44,6 +44,7 @@
       let simCache = null;
       let worldCache = null;
       let lawLogCache = [];
+      let partyCache = [];
       let paused = false;
       let speed = 1;
       let toastTimer = null;
@@ -51,6 +52,18 @@
       const nationById = id => DATA.nations.find(n => n.id === id);
       const jobName = id => window.SPRITES?.JOBS?.[id]?.name ?? id;
       const jobRank = id => window.SPRITES?.JOBS?.[id]?.rank ?? 0;
+
+      function getCat(category) {
+        const req = { category };
+        k.emit('registry:get', req);
+        return req.result || [];
+      }
+
+      function findCat(category, id) {
+        const req = { category, id };
+        k.emit('registry:find', req);
+        return req.result;
+      }
 
       function showToast(msg) {
         els.toast.textContent = msg;
@@ -73,7 +86,7 @@
 
       function buildMenus() {
         els.orderList.innerHTML = '';
-        for (const o of DATA.orders) {
+        for (const o of getCat('orders')) {
           const b = document.createElement('button');
           b.className = 'choice-btn order-btn';
           b.dataset.id = o.id;
@@ -178,15 +191,18 @@
         if (!simCache) return;
         const h = simCache.heroes[simCache.focusIdx];
         if (!h) return;
-        const race = DATA.races.find(r => r.id === h.raceId);
-        const cheat = DATA.cheats.find(c => c.id === h.cheatId);
-        const nat = nationById(h.nationId);
-        const pLabel = DATA.personalityNames?.[h.personality] || "-";
-        const jm = DATA.jobMeta[h.jobId] || { next: [], reqLv: 99 };
+
+        const gender = findCat('genders', h.genderId);
+        const race   = findCat('races', h.raceId);
+        const role   = findCat('roles', h.roleId);
+        const pers   = findCat('personalities', h.personality);
+        const cheat  = findCat('cheats', h.cheatId);
+        const nat    = nationById(h.nationId);
+        const jm     = DATA.jobMeta[h.jobId] || { next: [], reqLv: 99 };
         const nextText = jm.next.length ? `${jm.next.map(jobName).join(" / ")}（Lv.${jm.reqLv}〜）` : "最終職（王位到達）";
 
-        const hpPct = Math.round((h.hp / Math.max(1, h.maxHp)) * 100);
-        const mpPct = Math.round((h.mp / Math.max(1, h.maxMp)) * 100);
+        const hpPct   = Math.round((h.hp / Math.max(1, h.maxHp)) * 100);
+        const mpPct   = Math.round((h.mp / Math.max(1, h.maxMp)) * 100);
         const lifePct = Math.min(100, Math.round((h.age / Math.max(1, h.lifespan)) * 100));
 
         const wHtml = h.weapon
@@ -203,152 +219,31 @@
           ? h.spells.map(s => `<span class="magic-pill">✨${s}</span>`).join('')
           : `<span style="color:var(--sub);font-size:10.5px">未習得</span>`;
 
+        // パーティ情報（主役選択時に表示）
+        let partyHtml = '';
+        if (h.isMain) {
+          if (partyCache.length) {
+            const rows = partyCache.map(m => {
+              const mp = findCat('personalities', m.personality);
+              const rel = m.lover ? '💘恋仲' : m.affinity >= 75 ? '🤝親友' : m.affinity <= 25 ? '💢犬猿' : '🙂仲間';
+              return `<div style="margin-top:5px">` +
+                `<div><b>${m.name}</b>（${jobName(m.jobId)}・${mp?.name || ''}） <span style="float:right">${rel}</span></div>` +
+                `<div class="gauge-row"><span>相性</span><div class="gauge-track"><div class="gauge-fill aff" style="width:${m.affinity}%"></div></div><span>${m.affinity}/100</span></div>` +
+              `</div>`;
+            }).join('');
+            partyHtml = `<div class="card-box"><b>🤝 パーティメンバー（${partyCache.length}/3）</b>${rows}</div>`;
+          } else {
+            partyHtml = `<div class="card-box"><b>🤝 パーティメンバー</b><div style="font-size:10.5px;color:var(--sub)">まだソロ活動中（ギルドに立ち寄ると仲間が増えます）</div></div>`;
+          }
+        }
+
         els.statusBody.innerHTML =
           `<div class="card-box stat-hero">` +
             `<canvas id="st-cv" width="12" height="12"></canvas>` +
             `<div style="flex:1;min-width:0">` +
-              `<div><b>${h.name}</b>（${h.isMain ? "★主役" : "⚡ライバル"}・${pLabel}）</div>` +
-              `<div style="font-size:10.5px;color:var(--sub)">${race?.name} ／ ${jobName(h.jobId)}（${window.SPRITES.RANK_NAMES[jobRank(h.jobId)]}） ／ ギルド <b>${h.guildRank}</b></div>` +
+              `<div><b>${h.name}</b>（${h.isMain ? "★主役" : "⚡ライバル"}）</div>` +
+              `<div style="font-size:10.5px;color:var(--sub)">${gender?.icon || ''}${gender?.name || ''} ／ ${race?.name || ''} ／ ${pers?.name || ''} ／ ${role?.name || ''}</div>` +
+              `<div style="font-size:10.5px;color:var(--gold)">${jobName(h.jobId)}（${window.SPRITES.RANK_NAMES[jobRank(h.jobId)]}） ／ ギルド <b>${h.guildRank}</b></div>` +
               `<div class="gauge-row"><span style="width:24px">HP</span><div class="gauge-track"><div class="gauge-fill hp" style="width:${hpPct}%"></div></div><span>${h.hp}/${h.maxHp}</span></div>` +
               `<div class="gauge-row"><span style="width:24px">MP</span><div class="gauge-track"><div class="gauge-fill mp" style="width:${mpPct}%"></div></div><span>${h.mp}/${h.maxMp}</span></div>` +
-              `<div class="gauge-row"><span style="width:24px">寿命</span><div class="gauge-track"><div class="gauge-fill life" style="width:${lifePct}%"></div></div><span>${h.age}/${h.lifespan}歳</span></div>` +
-            `</div>` +
-          `</div>` +
-          `<div class="card-box">` +
-            `<div>⚔️ 戦力 <b>${h.power}</b> ／ 🛡️ 防御 <b>${h.def}</b> ／ 🙏 信仰 <b>${h.faith || 0}</b> ／ 💰 <b>${h.money.toLocaleString()}G</b></div>` +
-            `<div>🏳️ 所属: <b>${nat ? nat.name : "無所属"}</b> ／ ✨ 能力: <span class="rare-${cheat?.rarity || 'N'}">[${cheat?.rarity}] ${cheat?.name}</span></div>` +
-            `<div>🔄 次の転職: ${nextText}</div>` +
-          `</div>` +
-          `<div class="card-box">` +
-            `<div><b>武器</b>： ${wHtml}</div>` +
-            `<div><b>防具</b>： ${aHtml}</div>` +
-          `</div>` +
-          `<div class="card-box">` +
-            `<div><b>習得した技</b><div class="pill-list">${skillsHtml}</div></div>` +
-            `<div style="margin-top:6px"><b>習得した魔法</b><div class="pill-list">${spellsHtml}</div></div>` +
-          `</div>` +
-          `<div class="card-box">` +
-            `<b>戦績</b>： 💀討伐 ${h.kills} ／ 🏴制圧 ${h.conquests} ／ 🐉古龍 ${h.dragonKills} ／ 🔥ライバル戦 ${h.rivalDuels} ／ 💎レア発見 ${h.rareFound || 0}` +
-          `</div>`;
-
-        const cv = $('st-cv');
-        const spr = window.SPRITES.getJobSprite(h.jobId, undefined, { ring: h.isMain ? window.SPRITES.MK.ally : window.SPRITES.MK.rival, arrow: h.isMain });
-        cv.getContext('2d').drawImage(spr, 0, 0);
-      }
-
-      function renderStoryDrawer() {
-        if (!simCache) return;
-        const { chapter, legacy } = simCache;
-        const chHtml = DATA.chapters.map(c => {
-          const st = c.num < chapter ? "✅達成" : c.num === chapter ? "▶進行中" : "🔒未開放";
-          return `<div class="card-box" style="opacity:${c.num > chapter ? 0.55 : 1}">
-            <div><b>${c.title}</b> <span style="float:right;color:${c.num < chapter ? 'var(--good)' : 'var(--gold)'}">${st}</span></div>
-            <div style="font-size:10.5px;color:var(--sub)">目標: ${c.goal}</div>
-          </div>`;
-        }).join('');
-
-        const hofHtml = legacy.hallOfFame.length
-          ? legacy.hallOfFame.map(x => `<div>第${x.gen}代 <b>${x.name}</b>【${x.job}】 ${x.age}歳 / ⚔️${x.power} / 🐉${x.dragons}</div>`).join('')
-          : '<div style="color:var(--sub)">まだ殿堂入りした先代はいません</div>';
-
-        els.storyBody.innerHTML =
-          `<div class="card-box"><b>🌟 魂の継承ボーナス</b>：第${legacy.generation}代 ／ 魂Lv.${legacy.soulLevel}<br>家宝武器: ${legacy.heirloom ? `${legacy.heirloom.icon}${legacy.heirloom.name}` : "なし"} ／ 家宝防具: ${legacy.heirloomArmor ? `${legacy.heirloomArmor.icon}${legacy.heirloomArmor.name}` : "なし"}</div>` +
-          chHtml +
-          `<div class="card-box"><b>🏛️ 歴代の殿堂</b>${hofHtml}</div>`;
-      }
-
-      buildMenus();
-
-      $('btn-order').onclick = () => toggleDrawer('drawer-order');
-      $('btn-status').onclick = els.focusCard.onclick = () => { toggleDrawer('drawer-status'); renderStatusDrawer(); };
-      $('btn-power').onclick = () => { toggleDrawer('drawer-power'); renderPowerBar(); };
-      $('btn-story').onclick = () => { toggleDrawer('drawer-story'); renderStoryDrawer(); };
-      $('btn-seed').onclick = () => {
-        if (worldCache) els.seedVal.textContent = worldCache.seed;
-        toggleDrawer('drawer-seed');
-      };
-      $('btn-log').onclick = () => toggleDrawer('drawer-log');
-      document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeDrawers);
-
-      $('btn-zm').onclick = () => k.emit('camera:zoom', { delta: -1 });
-      $('btn-zp').onclick = () => k.emit('camera:zoom', { delta: 1 });
-      $('btn-recenter').onclick = () => {
-        if (simCache) {
-          const h = simCache.heroes[simCache.focusIdx];
-          k.emit('camera:focus', { x: h.x, y: h.y, instant: false });
-          showToast(`${h.name}を追従`);
-        }
-      };
-
-      $('btn-toggle').onclick = () => {
-        paused = !paused;
-        if (paused) k.stop(); else k.start();
-        $('btn-toggle').textContent = paused ? '▶' : '⏸';
-        $('btn-toggle').classList.toggle('primary', paused);
-      };
-
-      els.spdBtns.forEach(b => {
-        b.onclick = () => {
-          speed = Number(b.dataset.spd);
-          k.setTickRate(Math.round(750 / speed));
-          els.spdBtns.forEach(x => x.classList.toggle('active', x === b));
-        };
-      });
-
-      $('btn-copy-seed').onclick = async () => {
-        const s = String(worldCache?.seed || 0);
-        try { await navigator.clipboard.writeText(s); } catch (e) {}
-        showToast(`シード ${s} をコピーしました`);
-      };
-      $('btn-apply-seed').onclick = () => {
-        const val = Number(els.inputSeed.value);
-        if (!val) { showToast('数字のシード値を入力してください'); return; }
-        closeDrawers();
-        k.emit('world:generate', { seed: val });
-        showToast(`シード ${val} の世界を生成`);
-      };
-      $('btn-new-world').onclick = () => {
-        closeDrawers();
-        k.emit('world:generate', {});
-        showToast('新しい世界を生成しました');
-      };
-      $('btn-save-now').onclick = () => k.emit('save:request', { silent: false });
-      $('btn-hard-reset').onclick = () => {
-        if (confirm('歴代の魂継承データも含めて完全に初期化しますか？')) {
-          closeDrawers();
-          k.emit('save:clearAll');
-        }
-      };
-
-      $('btn-next-gen').onclick = () => {
-        els.modalReinc.classList.add('hidden');
-        k.emit('sim:nextGeneration');
-      };
-
-      k.on('world:ready', w => { worldCache = w; els.seedVal.textContent = w.seed; renderPowerBar(); });
-      k.on('world:territoryChanged', () => renderPowerBar());
-      k.on('sim:updated', s => { simCache = s; renderRosterAndFocus(); });
-      k.on('god:lawUpdated', ({ lawLog }) => { lawLogCache = lawLog; });
-
-      k.on('sim:mainDied', ({ hero, chapter }) => {
-        const gainSoul = 1 + jobRank(hero.jobId) + hero.dragonKills * 2 + (chapter >= 5 ? 2 : 0);
-        els.legacySummary.innerHTML =
-          `<b>${hero.name}</b>（${jobName(hero.jobId)}）は <b>${hero.age}歳</b> でその生涯を全うしました。<br>` +
-          `最終戦力: <b>⚔️${hero.power}</b> ／ 防御: <b>🛡️${hero.def}</b> ／ 討伐: <b>${hero.kills}体</b> ／ 古龍: <b>${hero.dragonKills}体</b><br><br>` +
-          `✨ 次世代へ <b>魂Lv +${gainSoul}</b> と最強の家宝武器・防具を引き継ぎます！`;
-        els.modalReinc.classList.remove('hidden');
-      });
-
-      k.on('news:push', ({ text, type }) => {
-        els.ticker.textContent = text;
-        const div = document.createElement('div');
-        div.className = `log-item ${type || ''}`;
-        div.textContent = `[${simCache?.year || 1}年] ${text}`;
-        els.logList.prepend(div);
-        while (els.logList.children.length > 80) els.logList.lastChild.remove();
-      });
-
-      k.on('ui:toast', ({ message }) => showToast(message));
-    }
-  });
-})();
+              `<div class="gauge-row"><span
