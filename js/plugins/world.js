@@ -4,8 +4,9 @@
   const DATA = window.GAME_DATA;
 
   const W = 512, H = 512, TS = 8, CH = 32, CP = CH * TS, NC = W / CH;
-  const WALK = [0, 0, 1, 1, 1, 0, 0]; // 2:砂浜, 3:草原, 4:森が歩行可
-  const TC = ["#1f4a9c", "#2f6fd0", "#e6d28a", "#4fa84f", "#3f8f3f", "#7d7d8c", "#f2f6fa"];
+  // 0:深海, 1:浅海, 2:砂浜, 3:草原, 4:森, 5:山, 6:雪山, 7:溶岩・焦土(歩けるが熱い)
+  const WALK = [0, 0, 1, 1, 1, 0, 0, 1];
+  const TC = ["#1f4a9c", "#2f6fd0", "#e6d28a", "#4fa84f", "#3f8f3f", "#7d7d8c", "#f2f6fa", "#59373a"];
 
   function hash(x, y, s) {
     let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177) | 0;
@@ -32,7 +33,6 @@
     };
   }
 
-  // 8×8地形タイル3バリエーション（試作コードそのままの美しいドット質感）
   function mkTile(t, v) {
     const c = document.createElement("canvas");
     c.width = c.height = 8;
@@ -65,18 +65,19 @@
       }
     }
     if (t === 6) { sp("#c8d4e4", 5); sp("#dfe8f4", 3); }
+    if (t === 7) { sp("#3b2329", 6); sp("#e04a2b", 3); sp("#ffaa33", 1); } // 火山・隕石の焦土
     return c;
   }
   const TV = TC.map((_, t) => [0, 1, 2].map(v => mkTile(t, v)));
 
   kernel.register('world', {
     init(k) {
-      const T = new Uint8Array(W * H);     // 地形 0..6
-      const OWNER = new Uint8Array(W * H); // 領土 0:無所属, 1..5:国家ID
-      const CC = new Map();                // チャンクキャッシュ
+      const T = new Uint8Array(W * H);
+      const OWNER = new Uint8Array(W * H);
+      const CC = new Map();
       let seed = 0;
-      let landmarks = []; // { id, type, name, x, y, nationId }
-      let relations = {}; // "1|2": "neutral" | "ally" | "war"
+      let landmarks = [];
+      let relations = {};
       let mmBaseImage = null;
 
       const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -86,7 +87,6 @@
         return x >= 2 && y >= 2 && x < W - 2 && y < H - 2 && WALK[T[y * W + x]] === 1;
       }
 
-      // 指定座標に最も近い歩行可能タイルを探す
       function findNearestLand(cx, cy, maxR = 140) {
         for (let r = 0; r < maxR; r += 2) {
           for (let dy = -r; dy <= r; dy += 2) {
@@ -100,19 +100,43 @@
         return { x: W >> 1, y: H >> 1 };
       }
 
+      function invalidateArea(cx, cy, rad) {
+        const dirty = new Set();
+        for (let dy = -rad; dy <= rad; dy += 4) {
+          for (let dx = -rad; dx <= rad; dx += 4) {
+            const x = Math.max(0, Math.min(W - 1, cx + dx));
+            const y = Math.max(0, Math.min(H - 1, cy + dy));
+            dirty.add(((y >> 5) * NC) + (x >> 5));
+          }
+        }
+        for (const ck of dirty) CC.delete(ck);
+      }
+
       function paintCircleOwner(cx, cy, rad, nationId) {
         const r2 = rad * rad;
-        const dirtyChunks = new Set();
         for (let dy = -rad; dy <= rad; dy++) {
           for (let dx = -rad; dx <= rad; dx++) {
             if (dx * dx + dy * dy > r2) continue;
             const x = cx + dx, y = cy + dy;
             if (!isWalkable(x, y)) continue;
             OWNER[y * W + x] = nationId;
-            dirtyChunks.add(((y >> 5) * NC) + (x >> 5));
           }
         }
-        for (const ck of dirtyChunks) CC.delete(ck);
+        invalidateArea(cx, cy, rad + 4);
+      }
+
+      // 隕石・火山噴火による地形焦土化（歩ける溶岩・焦土地帯を作成）
+      function scorchTerrain(cx, cy, rad) {
+        const r2 = rad * rad;
+        for (let dy = -rad; dy <= rad; dy++) {
+          for (let dx = -rad; dx <= rad; dx++) {
+            if (dx * dx + dy * dy > r2) continue;
+            const x = cx + dx, y = cy + dy;
+            if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) continue;
+            if (T[y * W + x] >= 2) T[y * W + x] = 7;
+          }
+        }
+        invalidateArea(cx, cy, rad + 4);
       }
 
       function rebuildMinimapBase() {
@@ -121,7 +145,7 @@
           for (let px = 0; px < 128; px++) {
             const wx = px * 4 + 2, wy = py * 4 + 2;
             const idx = wy * W + wx;
-            const hex = TC[T[idx]];
+            const hex = TC[T[idx]] || TC[0];
             let r = parseInt(hex.slice(1, 3), 16);
             let g = parseInt(hex.slice(3, 5), 16);
             let b = parseInt(hex.slice(5, 7), 16);
@@ -151,7 +175,6 @@
         landmarks = [];
         const r = rng(seed + 777);
 
-        // 1. 512×512 地形生成
         for (let y = 0; y < H; y++) {
           for (let x = 0; x < W; x++) {
             const dx = (x / W) * 2 - 1, dy = (y / H) * 2 - 1;
@@ -162,7 +185,7 @@
           }
         }
 
-        // 2. 5国家の王都を大陸の5方位にバランスよく配置＋初期領土を塗る
+        // 5国家の王都＋近郊の町・ギルド・教会を配置
         const anchors = [[160, 170], [340, 165], [165, 345], [345, 340], [256, 250]];
         DATA.nations.forEach((n, i) => {
           const [ax, ay] = anchors[i];
@@ -170,34 +193,31 @@
           landmarks.push({ id: `cap_${n.id}`, type: "capital", name: `${n.short}王都`, x: pos.x, y: pos.y, nationId: n.id });
           paintCircleOwner(pos.x, pos.y, 34, n.id);
 
-          // 王都の近郊に必ず町と村を配置（町暮らし観察しやすい距離感）
-          for (let j = 0; j < 2; j++) {
-            const ang = (j * 2.4 + i) + r();
-            const dist = 16 + ((r() * 14) | 0);
-            const tp = findNearestLand(pos.x + Math.cos(ang) * dist, pos.y + Math.sin(ang) * dist, 40);
-            landmarks.push({
-              id: `town_${n.id}_${j}`,
-              type: j === 0 ? "town" : "village",
-              name: j === 0 ? `${n.short}商業町` : `${n.short}の村`,
-              x: tp.x, y: tp.y, nationId: n.id
-            });
-          }
+          const nearSpecs = [
+            { type: "town",   label: `${n.short}商業町`, dist: 16, ang: 0.4 },
+            { type: "guild",  label: `${n.short}ギルド`, dist: 14, ang: 2.3 },
+            { type: "church", label: `${n.short}大教会`, dist: 15, ang: 4.3 }
+          ];
+          nearSpecs.forEach((sp, j) => {
+            const tp = findNearestLand(pos.x + Math.cos(sp.ang + i) * sp.dist, pos.y + Math.sin(sp.ang + i) * sp.dist, 40);
+            landmarks.push({ id: `${sp.type}_${n.id}_${j}`, type: sp.type, name: sp.label, x: tp.x, y: tp.y, nationId: n.id });
+          });
         });
 
-        // 3. ダンジョン・神殿・山賊アジトを大陸各地へ配置
-        const placeRandom = (type, label, count) => {
+        const placeRandom = (type, label, count, scorchRad = 0) => {
           for (let i = 0; i < count; i++) {
             const px = 70 + ((r() * (W - 140)) | 0);
             const py = 70 + ((r() * (H - 140)) | 0);
             const pos = findNearestLand(px, py, 60);
+            if (scorchRad > 0) scorchTerrain(pos.x, pos.y, scorchRad);
             landmarks.push({ id: `${type}_${i}`, type, name: `${label}${i + 1}`, x: pos.x, y: pos.y, nationId: OWNER[pos.y * W + pos.x] });
           }
         };
-        placeRandom("dungeon", "古代迷宮", 10);
-        placeRandom("shrine",  "聖域神殿", 6);
-        placeRandom("bandit",  "山賊砦",   6);
+        placeRandom("village", "辺境の村", 8);
+        placeRandom("dungeon", "古代迷宮", 8);
+        placeRandom("bandit",  "山賊砦",   5);
+        placeRandom("volcano", "紅蓮火山", 3, 5); // 火山は周囲を焦土に
 
-        // 4. 外交関係の初期化
         relations = {};
         for (let i = 1; i <= 5; i++) {
           for (let j = i + 1; j <= 5; j++) {
@@ -211,7 +231,6 @@
         k.emit('world:ready', getState());
       }
 
-      // 32×32 チャンク生成（地形＋領土カラー＋国境線＋拠点を一括キャッシュ）
       function getChunk(cx, cy) {
         const key = cy * NC + cx;
         let c = CC.get(key);
@@ -233,8 +252,6 @@
               if (nat) {
                 ctx.fillStyle = nat.color + "30";
                 ctx.fillRect(tx * TS, ty * TS, TS, TS);
-
-                // 国境線（隣と領土が違う1pxだけ濃く描く）
                 ctx.fillStyle = nat.color + "cc";
                 if (wy > 0 && OWNER[idx - W] !== ow) ctx.fillRect(tx * TS, ty * TS, TS, 1);
                 if (wy < H - 1 && OWNER[idx + W] !== ow) ctx.fillRect(tx * TS, ty * TS + TS - 1, TS, 1);
@@ -245,7 +262,6 @@
           }
         }
 
-        // チャンク内の拠点ドット絵を描画
         for (const lm of landmarks) {
           if ((lm.x >> 5) === cx && (lm.y >> 5) === cy) {
             const spr = window.SPRITES?.LANDMARK_CANVAS?.[lm.type];
@@ -263,7 +279,6 @@
       function computeNationAreas() {
         const areas = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
         let totalOwned = 0;
-        // 2マス間引き集計で高速化
         for (let i = 0; i < W * H; i += 2) {
           const ow = OWNER[i];
           if (ow) { areas[ow]++; totalOwned++; }
@@ -281,7 +296,37 @@
         };
       }
 
-      // 領土塗り替えイベント（戦争・転生者の戦功）
+      // 隕石落下（神の法則イベントから呼ばれる）
+      k.on('world:dropMeteor', ({ x, y }) => {
+        const pos = findNearestLand(x, y, 60);
+        scorchTerrain(pos.x, pos.y, 4);
+        const existing = landmarks.filter(l => l.type === "meteor");
+        if (existing.length >= 4) {
+          const rm = existing[0];
+          landmarks = landmarks.filter(l => l.id !== rm.id);
+          invalidateArea(rm.x, rm.y, 6);
+        }
+        landmarks.push({
+          id: `meteor_${Date.now()}`,
+          type: "meteor",
+          name: "星鉄の隕石跡",
+          x: pos.x,
+          y: pos.y,
+          nationId: OWNER[pos.y * W + pos.x],
+          looted: false
+        });
+        invalidateArea(pos.x, pos.y, 6);
+        rebuildMinimapBase();
+        k.emit('world:territoryChanged', { areas: computeNationAreas(), relations });
+      });
+
+      // 火山噴火（周囲を少し焦土化）
+      k.on('world:eruptVolcano', ({ x, y }) => {
+        scorchTerrain(x, y, 7);
+        rebuildMinimapBase();
+        k.emit('world:territoryChanged', { areas: computeNationAreas(), relations });
+      });
+
       k.on('world:conquer', ({ x, y, radius, nationId }) => {
         paintCircleOwner(x, y, radius || 12, nationId);
         for (const lm of landmarks) {
@@ -308,16 +353,15 @@
       k.on('world:generate', ({ seed: sd } = {}) => generate(sd));
       k.on('world:query', req => { req.result = getState(); });
 
-      // セーブはシード値＋外交＋拠点所有者＋間引き領土（軽量化）を保存
       k.on('save:collect', ({ data }) => {
-        // 4×4ブロック単位（128×128）に圧縮して保存
         const comp = [];
         for (let py = 0; py < 128; py++) {
           let row = "";
           for (let px = 0; px < 128; px++) row += OWNER[(py * 4 + 2) * W + (px * 4 + 2)];
           comp.push(row);
         }
-        data.world = { seed, relations, ownerMap: comp };
+        const meteors = landmarks.filter(l => l.type === "meteor");
+        data.world = { seed, relations, ownerMap: comp, meteors };
       });
 
       k.on('save:restore', ({ data }) => {
@@ -327,6 +371,12 @@
         }
         generate(data.world.seed);
         if (data.world.relations) relations = data.world.relations;
+        if (Array.isArray(data.world.meteors)) {
+          for (const m of data.world.meteors) {
+            scorchTerrain(m.x, m.y, 4);
+            landmarks.push(m);
+          }
+        }
         if (Array.isArray(data.world.ownerMap) && data.world.ownerMap.length === 128) {
           for (let py = 0; py < 128; py++) {
             const row = data.world.ownerMap[py];
