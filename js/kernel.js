@@ -4,7 +4,7 @@
   function createKernel() {
     const plugins = new Map();
     const listeners = new Map();
-    let tickRate = 1000;
+    let tickRate = 750;
     let timerId = null;
     let lastTime = 0;
 
@@ -19,18 +19,15 @@
           plugin.init(kernel);
         }
       },
-
       on(event, handler) {
         if (!listeners.has(event)) listeners.set(event, new Set());
         listeners.get(event).add(handler);
         return () => kernel.off(event, handler);
       },
-
       off(event, handler) {
         const set = listeners.get(event);
         if (set) set.delete(handler);
       },
-
       emit(event, payload) {
         const set = listeners.get(event);
         if (!set) return;
@@ -38,7 +35,6 @@
           handler(payload);
         }
       },
-
       start() {
         if (timerId !== null) return;
         lastTime = Date.now();
@@ -49,26 +45,22 @@
           kernel.emit('kernel:tick', { dt, now });
         }, tickRate);
       },
-
       stop() {
         if (timerId === null) return;
         clearInterval(timerId);
         timerId = null;
       },
-
       setTickRate(ms) {
-        tickRate = Math.max(50, Number(ms) || 1000);
+        tickRate = Math.max(50, Number(ms) || 750);
         if (timerId !== null) {
           kernel.stop();
           kernel.start();
         }
       },
-
       isRunning() {
         return timerId !== null;
       }
     };
-
     return kernel;
   }
 
