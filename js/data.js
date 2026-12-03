@@ -2,112 +2,116 @@
   'use strict';
 
   window.GAME_DATA = {
+    SEASONS: ["春", "夏", "秋", "冬"],
+
     names: {
-      first: ['アルト', 'リナ', 'カイル', 'セラ', 'レオン', 'ミア', 'ゼノ', 'ノア', 'ルカ', 'エリス', 'バル', 'フィナ', 'シオン', 'ガロ', 'ユナ', 'ハルト'],
-      last: ['フォン', 'クロウ', 'シルヴァ', 'ヴァル', 'アッシュ', 'ルミナス', 'アイアン', 'リーフ', 'ストーム', 'グレイ', 'ノヴァ', 'ベル']
+      first: ["アルト","リナ","カイル","セラ","レオン","ミア","ゼノ","ノア","ルカ","エリス","バル","フィナ","シオン","ガロ","ユナ","ハルト","クロエ","ヴァイス"],
+      last:  ["フォン","クロウ","シルヴァ","ヴァル","アッシュ","ルミナス","アイアン","リーフ","ストーム","グレイ","ノヴァ","ベル"]
     },
 
+    // 5国家（512×512大陸にシードから自動配置）
     nations: [
-      { id: 'astria', name: 'アストリア王国', short: 'アストリア', color: '#4f86f7', religionId: 'sun', homePos: [4, 5] },
-      { id: 'silvania', name: '森王国シルヴァニア', short: 'シルヴァニア', color: '#52b788', religionId: 'spirit', homePos: [14, 4] },
-      { id: 'galdo', name: '獣人連邦ガルド', short: 'ガルド', color: '#e76f51', religionId: 'spirit', homePos: [5, 10] },
-      { id: 'venetia', name: '商業都市ヴェネティア', short: 'ヴェネティア', color: '#f4c542', religionId: 'sun', homePos: [15, 10] },
-      { id: 'arcana', name: '魔導帝国アルカナ', short: 'アルカナ', color: '#a66cff', religionId: 'chaos', homePos: [10, 3] }
-    ],
-
-    religions: [
-      { id: 'sun', name: '太陽教団', icon: '☀️', site: 'temple_sun' },
-      { id: 'spirit', name: '精霊信仰', icon: '🌿', site: 'shrine_spirit' },
-      { id: 'chaos', name: '古竜混沌教', icon: '🔮', site: 'cult_altar' }
+      { id: 1, key: "astria",   name: "アストリア王国", short: "アストリア", color: "#3b82f6", religion: "☀️太陽教団" },
+      { id: 2, key: "silvania", name: "森王国シルヴァ", short: "シルヴァ",   color: "#22c55e", religion: "🌿精霊信仰" },
+      { id: 3, key: "galdo",    name: "獣人連邦ガルド", short: "ガルド",     color: "#ef4444", religion: "🔥炎の盟約" },
+      { id: 4, key: "venetia",  name: "商業都市ヴェネ", short: "ヴェネ",     color: "#eab308", religion: "☀️太陽教団" },
+      { id: 5, key: "arcana",   name: "魔導帝国アルカ", short: "アルカ",     color: "#a855f7", religion: "🔮古竜混沌" }
     ],
 
     races: [
-      { id: 'human', name: '人間', lifespan: [65, 88], powerMod: 1.0, incomeMod: 1.05 },
-      { id: 'elf', name: 'エルフ', lifespan: [130, 190], powerMod: 1.08, incomeMod: 1.0 },
-      { id: 'beast', name: '獣人', lifespan: [55, 76], powerMod: 1.2, incomeMod: 0.98 },
-      { id: 'orc', name: 'オーク', lifespan: [50, 70], powerMod: 1.25, incomeMod: 0.95 }
+      { id: "human", name: "人間",   lifespan: [72, 88],   powMod: 1.0,  goldMod: 1.1 },
+      { id: "elf",   name: "エルフ", lifespan: [115, 148], powMod: 1.08, goldMod: 1.0 },
+      { id: "beast", name: "獣人",   lifespan: [64, 78],   powMod: 1.18, goldMod: 0.98 },
+      { id: "dwarf", name: "ドワーフ", lifespan: [85, 108], powMod: 1.15, goldMod: 1.12 }
     ],
 
-    jobs: [
-      { id: 'villager', name: '村人', basePower: 10, baseIncome: 40, starter: true },
-      { id: 'farmer', name: '農夫', basePower: 14, baseIncome: 55, starter: true },
-      { id: 'merchant', name: '商人', basePower: 15, baseIncome: 105, starter: true },
-      { id: 'sword', name: '剣士', basePower: 28, baseIncome: 80, starter: true },
-      { id: 'mage', name: '魔術師', basePower: 30, baseIncome: 90, starter: true },
-      { id: 'archer', name: '弓使い', basePower: 25, baseIncome: 75, starter: true },
-      { id: 'priest', name: '僧侶', basePower: 22, baseIncome: 70, starter: true },
-      { id: 'thief', name: '盗賊', basePower: 24, baseIncome: 85, starter: true },
-      { id: 'bandit', name: '山賊', basePower: 36, baseIncome: 100, starter: false },
-      { id: 'knight', name: '騎士', basePower: 48, baseIncome: 130, starter: false },
-      { id: 'hero', name: '勇者', basePower: 76, baseIncome: 220, starter: false }
-    ],
+    // 職業17種のステータス＆転職進化ツリー（ランク0→1→2→3）
+    jobMeta: {
+      warrior_app:  { pow: 12, inc: 30, next: ["warrior", "knight", "magic_war"], reqLv: 4 },
+      thief_app:    { pow: 11, inc: 38, next: ["thief"],                          reqLv: 4 },
+      priest_app:   { pow: 10, inc: 32, next: ["priest", "mage"],                 reqLv: 4 },
+
+      warrior:      { pow: 26, inc: 55, next: ["hero", "paladin"],                reqLv: 11 },
+      knight:       { pow: 28, inc: 65, next: ["paladin", "hero"],                reqLv: 11 },
+      magic_war:    { pow: 30, inc: 62, next: ["hero", "archmage"],               reqLv: 11 },
+      magic_knight: { pow: 32, inc: 70, next: ["paladin", "archmage"],            reqLv: 11 },
+      mage:         { pow: 28, inc: 65, next: ["archmage", "magic_knight"],       reqLv: 11 },
+      priest:       { pow: 22, inc: 60, next: ["bishop", "paladin"],              reqLv: 11 },
+      thief:        { pow: 24, inc: 78, next: ["thief_king"],                     reqLv: 14 },
+
+      hero:         { pow: 62, inc: 130, next: ["dragon_king"],                   reqLv: 22 },
+      paladin:      { pow: 58, inc: 125, next: ["dragon_king"],                   reqLv: 22 },
+      archmage:     { pow: 60, inc: 135, next: ["demon_king"],                    reqLv: 22 },
+      bishop:       { pow: 52, inc: 120, next: ["dragon_king"],                   reqLv: 22 },
+
+      dragon_king:  { pow: 115, inc: 240, next: [], reqLv: 99 },
+      demon_king:   { pow: 120, inc: 230, next: [], reqLv: 99 },
+      thief_king:   { pow: 95,  inc: 280, next: [], reqLv: 99 }
+    },
 
     cheats: [
-      { id: 'weed_talk', name: '雑草と会話できる', rarity: 'N', powerMod: 1.02, incomeMod: 1.05, lifeMod: 0 },
-      { id: 'warm_tea', name: 'お茶が常に適温', rarity: 'N', powerMod: 1.0, incomeMod: 1.04, lifeMod: 6 },
-      { id: 'lost_sense', name: '絶対方向音痴', rarity: 'N', powerMod: 1.08, incomeMod: 1.0, lifeMod: 0 },
-      { id: 'appraisal', name: '半端な鑑定眼', rarity: 'R', powerMod: 1.1, incomeMod: 1.3, lifeMod: 0 },
-      { id: 'iron_stomach', name: '無限の胃袋', rarity: 'R', powerMod: 1.2, incomeMod: 1.1, lifeMod: 8 },
-      { id: 'slime_friend', name: 'スライムに好かれる', rarity: 'R', powerMod: 1.22, incomeMod: 1.15, lifeMod: 4 },
-      { id: 'sword_intuition', name: '剣聖の直感', rarity: 'SR', powerMod: 1.55, incomeMod: 1.2, lifeMod: 5 },
-      { id: 'mana_overflow', name: '魔力暴走体質', rarity: 'SR', powerMod: 1.65, incomeMod: 1.25, lifeMod: -5 },
-      { id: 'gold_touch', name: '黄金の商才', rarity: 'SR', powerMod: 1.15, incomeMod: 1.65, lifeMod: 0 },
-      { id: 'god_blessing', name: '神の気まぐれな寵愛', rarity: 'UR', powerMod: 1.85, incomeMod: 1.7, lifeMod: 20 },
-      { id: 'zero_nap', name: '概念無視の昼寝', rarity: 'UR', powerMod: 1.7, incomeMod: 1.35, lifeMod: 35 }
+      { id: "weed",    name: "雑草と会話",       rarity: "N",  powMod: 1.04, goldMod: 1.05, lifeMod: 2 },
+      { id: "tea",     name: "常時適温のお茶",   rarity: "N",  powMod: 1.02, goldMod: 1.06, lifeMod: 6 },
+      { id: "sense",   name: "宝の匂いがわかる", rarity: "R",  powMod: 1.10, goldMod: 1.28, lifeMod: 0 },
+      { id: "stomach", name: "無限の胃袋",       rarity: "R",  powMod: 1.18, goldMod: 1.10, lifeMod: 8 },
+      { id: "sword",   name: "剣聖の直感",       rarity: "SR", powMod: 1.45, goldMod: 1.15, lifeMod: 4 },
+      { id: "mana",    name: "魔力暴走体質",     rarity: "SR", powMod: 1.55, goldMod: 1.20, lifeMod: -4 },
+      { id: "gold",    name: "黄金の商才",       rarity: "SR", powMod: 1.15, goldMod: 1.65, lifeMod: 0 },
+      { id: "godfav",  name: "神の寵愛",         rarity: "UR", powMod: 1.75, goldMod: 1.60, lifeMod: 16 },
+      { id: "eternal", name: "不老の昼寝",       rarity: "UR", powMod: 1.50, goldMod: 1.35, lifeMod: 30 }
     ],
 
-    // 町で買える武器＆道具
     weapons: [
-      { id: 'wood_sword', name: '木の剣', icon: '🏏', cost: 120, power: 8 },
-      { id: 'iron_sword', name: '鉄の剣', icon: '🗡️', cost: 280, power: 18 },
-      { id: 'silver_staff', name: '銀の魔杖', icon: '🪄', cost: 520, power: 32 },
-      { id: 'mithril_blade', name: 'ミスリル刃', icon: '⚔️', cost: 950, power: 52 },
-      { id: 'holy_sword', name: '聖剣エクシオン', icon: '✨🗡️', cost: 1800, power: 88 }
+      { id: "bronze",  name: "青銅の剣",     icon: "🗡️", cost: 140,  pow: 10 },
+      { id: "iron",    name: "鋼の刃",       icon: "⚔️", cost: 340,  pow: 22 },
+      { id: "rune",    name: "ルーンの杖剣", icon: "🪄", cost: 680,  pow: 40 },
+      { id: "mithril", name: "ミスリル聖刃", icon: "💎", cost: 1300, pow: 68 },
+      { id: "excal",   name: "星辰の王剣",   icon: "👑", cost: 2600, pow: 115 }
     ],
+
     items: [
-      { id: 'potion', name: '回復薬', icon: '🧪', cost: 110, lifeBonus: 2, powerBonus: 2 },
-      { id: 'shield', name: '丸盾', icon: '🛡️', cost: 220, lifeBonus: 1, powerBonus: 8 },
-      { id: 'charm', name: '幸運のお守り', icon: '🧿', cost: 340, lifeBonus: 3, powerBonus: 5 },
-      { id: 'grimoire', name: '古の魔導書', icon: '📘', cost: 480, lifeBonus: 0, powerBonus: 16 }
+      { id: "elixir",   name: "生命の霊薬",   icon: "🧪", cost: 260, life: 5, pow: 2 },
+      { id: "shield",   name: "白銀の大盾",   icon: "🛡️", cost: 320, life: 1, pow: 12 },
+      { id: "talisman", name: "精霊の護符",   icon: "🧿", cost: 480, life: 4, pow: 10 },
+      { id: "grimoire", name: "禁断の魔導書", icon: "📘", cost: 720, life: 0, pow: 24 }
     ],
 
-    stances: [
-      { id: 'free', name: '🏡 気まま旅', desc: '町で遊び・勉強・買い物しつつ旅する' },
-      { id: 'guild', name: '🕳️ 冒険・迷宮', desc: 'ギルド依頼と迷宮・古龍討伐を優先' },
-      { id: 'loyal', name: '⚔️ 国家従軍', desc: '所属国の戦争・領土拡大に全力貢献' },
-      { id: 'outlaw', name: '🏴‍☠️ 山賊・無法', desc: '国を捨て山賊アジトで略奪生活' }
+    // 主役への指示（8種類）
+    orders: [
+      { id: "town",    name: "🏘️ 町暮らし・買物", desc: "町で鍛錬・勉強・遊び・装備購入をのんびり行う" },
+      { id: "hunt",    name: "⚔️ 魔物討伐の旅",   desc: "周囲のモンスターを狩って経験値と賞金を稼ぐ" },
+      { id: "dungeon", name: "🕳️ 迷宮ボス攻略",   desc: "最寄りのダンジョンへ向かい上位・ボス敵に挑む" },
+      { id: "war",     name: "🛡️ 国家従軍・制圧", desc: "所属国の戦争へ参戦し敵領土を塗り替える" },
+      { id: "rival",   name: "🔥 ライバル追跡",   desc: "最強のライバルを追いかけ直接対決・切磋琢磨" },
+      { id: "dragon",  name: "🐉 古龍討伐の旅",   desc: "16×16の古龍を追跡し伝説の討伐を目指す" },
+      { id: "outlaw",  name: "🏴‍☠️ 盗賊王の道",   desc: "国を捨てアジトを拠点に裏社会で成り上がる" },
+      { id: "free",    name: "🌿 気ままな放浪",   desc: "大陸を自由に旅しながら様々な出来事を起こす" }
     ],
 
-    // 個性派NPC（A〜Zのドット絵を使用）
-    npcs: [
-      { id: 'npc_sword', name: '剣聖レオン', charaId: 'M', role: 'genius', power: 160, bubble: '⚔️' },
-      { id: 'npc_mage', name: '星詠みセラ', charaId: 'G', role: 'genius', power: 165, bubble: '✨' },
-      { id: 'npc_bandit', name: '山賊王ガロ', charaId: 'H', role: 'bandit', power: 115, bubble: '🏴‍☠️' },
-      { id: 'npc_pope', name: '大司教ソロン', charaId: 'S', role: 'priest', power: 95, bubble: '☀️' },
-      { id: 'npc_druid', name: '森の巫女ミア', charaId: 'Y', role: 'priest', power: 105, bubble: '🌿' },
-      { id: 'npc_cult', name: '闇司祭ゼノ', charaId: 'R', role: 'cult', power: 130, bubble: '🔮' },
-      { id: 'npc_merch', name: '豪商マリナ', charaId: 'I', role: 'merchant', power: 60, bubble: '💰' },
-      { id: 'npc_ninja', name: '影の頭領', charaId: 'X', role: 'scout', power: 140, bubble: '💨' },
-      { id: 'npc_king', name: '流浪の老王', charaId: 'Z', role: 'noble', power: 120, bubble: '👑' },
-      { id: 'npc_smith', name: '神匠ギデオン', charaId: 'E', role: 'smith', power: 100, bubble: '🔨' }
+    // ストーリー5章（条件達成で自動進行＆報酬＋演出）
+    chapters: [
+      { num: 1, title: "第1章：見習いの旅立ち",   goal: "Lv.5到達 または 最初の転職を果たす", rewardGold: 250, rewardPow: 8 },
+      { num: 2, title: "第2章：ライバルとの激突", goal: "ライバルと遭遇し勝負・交流する（または討伐10体）", rewardGold: 500, rewardPow: 15 },
+      { num: 3, title: "第3章：上級職への覚醒",   goal: "ランク2（上級職）以上へクラスチェンジする", rewardGold: 900, rewardPow: 24 },
+      { num: 4, title: "第4章：大陸大戦と古龍",   goal: "敵領土を制圧 または 古龍/ボスを討伐する", rewardGold: 1500, rewardPow: 38 },
+      { num: 5, title: "最終章：伝説の王へ",      goal: "ランク3（王）へ到達、または伝説を刻み次世代へ継承", rewardGold: 3000, rewardPow: 60 }
     ],
 
-    // 8種類の神の介入（すべてマップ上に派手な演出を出す）
+    // 神の介入（7種類・すべてCanvas上に派手なエフェクト発生）
     miracles: [
-      { id: 'revelation', name: '⚡ 天啓の雷', cost: 20, vfx: 'lightning', icon: '⚡', desc: '選択キャラに雷が落ち戦力+25＆昇格' },
-      { id: 'divine_gear', name: '🗡️ 神器授与', cost: 30, vfx: 'gold', icon: '✨🗡️', desc: '伝説の神器(+45戦力)を授ける' },
-      { id: 'gold_rain', name: '💰 金貨の雨', cost: 15, vfx: 'gold', icon: '💰', desc: '+600G降らせる（買い物が進む）' },
-      { id: 'life_gift', name: '💚 生命の祝福', cost: 25, vfx: 'heal', icon: '💚', desc: '選択キャラの寿命を+20年延ばす' },
-      { id: 'spark_war', name: '🔥 戦火の種', cost: 20, vfx: 'war', icon: '🔥', desc: '国家間の戦争を勃発させ勢力図を動かす' },
-      { id: 'peace_bell', name: '🕊️ 停戦の鐘', cost: 25, vfx: 'peace', icon: '🕊️', desc: 'すべての戦争を鎮め世界に平和を呼ぶ' },
-      { id: 'summon_dragon', name: '🐉 古龍降臨', cost: 30, vfx: 'dragon', icon: '🐉', desc: '暴れる古龍を現在地付近に召喚する' },
-      { id: 'fate_meet', name: '🤝 運命の邂逅', cost: 15, vfx: 'peace', icon: '🌟', desc: '天才NPCを転生者の目の前へ呼び寄せる' }
+      { id: "thunder", name: "⚡ 天啓の落雷",  cost: 20, desc: "主役に雷が落ち経験値大幅UP＋戦力+15" },
+      { id: "gift",    name: "🗡️ 神器降臨",    cost: 35, desc: "神造武器（戦力+85）を主役へ直接授ける" },
+      { id: "gold",    name: "💰 金貨の雨",    cost: 15, desc: "+700Gを降らせ、町での買い物を加速" },
+      { id: "youth",   name: "💚 若返りの泉",  cost: 25, desc: "寿命+15年＆肉体を癒やす緑の光の柱" },
+      { id: "war",     name: "🔥 戦火の種",    cost: 20, desc: "大陸に国家戦争を勃発させ勢力図を激変" },
+      { id: "peace",   name: "🕊️ 停戦の鐘",    cost: 25, desc: "世界の戦争を鎮め、全キャラに祝福" },
+      { id: "dragon",  name: "🐉 古龍召喚",    cost: 30, desc: "主役のすぐ近くに16×16古龍を降臨させる" }
     ]
   };
 
   window.GAME_UTIL = {
     pick: arr => arr[Math.floor(Math.random() * arr.length)],
-    randInt: (min, max) => Math.floor(Math.random() * (max - min + 1)) + min,
+    randInt: (lo, hi) => Math.floor(Math.random() * (hi - lo + 1)) + lo,
     clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v))
   };
 })();
