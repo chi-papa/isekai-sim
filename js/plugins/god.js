@@ -8,13 +8,12 @@
       let faith = 50;
       const MAX = 100;
 
-      k.on('world:generated', () => {
-        faith = 50;
+      k.on('world:ready', () => {
         k.emit('god:updated', { faith, max: MAX });
       });
 
-      k.on('idle:step', () => {
-        faith = Math.min(MAX, faith + 5);
+      k.on('kernel:tick', () => {
+        faith = Math.min(MAX, faith + 2);
         k.emit('god:updated', { faith, max: MAX });
       });
 
@@ -27,13 +26,10 @@
         }
         faith -= m.cost;
         k.emit('god:updated', { faith, max: MAX });
-        k.emit('roster:applyMiracle', { miracleId: m.id, vfx: m.vfx, icon: m.icon });
+        k.emit('sim:miracle', { miracleId: m.id });
       });
 
-      k.on('save:collect', ({ data }) => {
-        data.god = { faith };
-      });
-
+      k.on('save:collect', ({ data }) => { data.god = { faith }; });
       k.on('save:restore', ({ data }) => {
         if (data.god && typeof data.god.faith === 'number') faith = data.god.faith;
         k.emit('god:updated', { faith, max: MAX });
