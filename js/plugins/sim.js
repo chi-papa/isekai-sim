@@ -8,20 +8,19 @@
     init(k) {
       let world = null;
       let year = 1;
-      let month = 0; // 0..11（12ヶ月＝1年）
+      let month = 0;
       let chapter = 1;
-      let heroes = [];   // index 0 = メイン主役, 1..3 = ライバル3名
+      let heroes = [];
       let focusIdx = 0;
-      let npcs = [];     // 中立NPC約40名
-      let monsters = []; // モンスター約120体（通常/上位/ボス）
-      let dragons = [];  // 16×16 ドラゴン2体
+      let npcs = [];
+      let monsters = [];
+      let dragons = [];
 
-      // 世代継承（ハマりループ用レガシー）
       let legacy = {
         generation: 1,
         soulLevel: 0,
-        heirloom: null, // 家宝武器
-        hallOfFame: []  // 歴代の殿堂入り記録
+        heirloom: null,
+        hallOfFame: []
       };
 
       const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -48,11 +47,13 @@
         const jobId = pick(starterJobs);
         const cheat = rollCheat(isMain ? legacy.soulLevel : 0);
         const baseLife = randInt(race.lifespan[0], race.lifespan[1]) + (cheat.lifeMod || 0);
+        const personalities = ["hot", "cool", "chill", "bold"];
 
         const h = {
           slot,
           isMain,
           name: `${pick(DATA.names.first)}・${pick(DATA.names.last)}`,
+          personality: pick(personalities),
           raceId: race.id,
           jobId,
           nationId: nation.id,
@@ -108,7 +109,6 @@
           emitFx("levelup", h.x, h.y, `Lv.${h.lv}!`, "#55d6ff");
           if (h.isMain) k.emit('sfx:play', { id: 'levelup' });
 
-          // 転職チェック（ランク0→1→2→3へ見た目とパレットが進化！）
           const jm = DATA.jobMeta[h.jobId];
           if (jm && jm.next.length && h.lv >= jm.reqLv) {
             let nextJob = pick(jm.next);
@@ -116,9 +116,8 @@
             if (h.order === "outlaw" && h.jobId === "thief") nextJob = "thief_king";
             h.jobId = nextJob;
             calcPower(h);
-            h.bubble = `👑${jobName(nextJob)}!`;
-            h.bubbleTtl = 4;
             emitFx("classup", h.x, h.y, `転職:${jobName(nextJob)}!`, "#ffd400");
+            k.emit('dialogue:trigger', { hero: h, trigger: 'classup', major: true, vars: { job: jobName(nextJob) } });
             if (h.isMain) {
               k.emit('sfx:play', { id: 'classup' });
               k.emit('news:push', { text: `👑【転職進化】主役「${h.name}」がランク${jobRank(nextJob)}【${jobName(nextJob)}】へ覚醒！`, type: 'major' });
@@ -130,21 +129,15 @@
       }
 
       function spawnWorldEntities() {
-        // 中立NPC 40名（町・村の周辺に配置）
         npcs = [];
         const towns = world.landmarks.filter(l => l.type === "capital" || l.type === "town" || l.type === "village");
         const npcJobs = ["warrior", "mage", "priest", "thief", "knight", "warrior_app", "priest_app"];
         for (let i = 0; i < 40; i++) {
           const base = towns[i % Math.max(1, towns.length)] || { x: 256, y: 256 };
           const p = world.findNearestLand(base.x + randInt(-18, 18), base.y + randInt(-18, 18), 30);
-          npcs.push({
-            id: `npc_${i}`,
-            jobId: pick(npcJobs),
-            x: p.x, y: p.y, rx: p.x, ry: p.y
-          });
+          npcs.push({ id: `npc_${i}`, jobId: pick(npcJobs), x: p.x, y: p.y, rx: p.x, ry: p.y });
         }
 
-        // モンスター 120体（通常 / 上位 / ボス）
         monsters = [];
         const dungeons = world.landmarks.filter(l => l.type === "dungeon" || l.type === "bandit");
         for (let i = 0; i < 120; i++) {
@@ -167,7 +160,6 @@
           });
         }
 
-        // 16×16 ドラゴン2体（北の寒冷地と南の山岳付近を暴れ回る）
         dragons = [
           { id: "dr_1", name: "紅蓮の古龍", rank: 1, pow: 145, reward: 1600, x: 140, y: 110, rx: 140, ry: 110, alive: true, respawn: 0 },
           { id: "dr_2", name: "覇王黒龍",   rank: 3, pow: 240, reward: 3200, x: 370, y: 390, rx: 370, ry: 390, alive: true, respawn: 0 }
@@ -190,12 +182,12 @@
         ];
         focusIdx = 0;
         spawnWorldEntities();
+        k.emit('dialogue:trigger', { hero: heroes[0], trigger: 'born', major: true });
         k.emit('sim:updated', getSnapshot());
         k.emit('camera:focus', { x: heroes[0].x, y: heroes[0].y, instant: true });
         k.emit('news:push', { text: `🌟第${legacy.generation}代 主役「${heroes[0].name}」が異世界へ転生！3人のライバルと覇を競う物語が始まる。`, type: 'major' });
       }
 
-      // 町での買い物（武器＆アイテム自動購入）
       function tryShop(h) {
         const curPow = h.weapon ? h.weapon.pow : 0;
         const w = DATA.weapons.find(x => x.pow > curPow && h.money >= x.cost);
@@ -203,10 +195,9 @@
           h.money -= w.cost;
           h.weapon = { ...w };
           calcPower(h);
-          h.bubble = `${w.icon}${w.name}!`;
-          h.bubbleTtl = 3;
           h.act = `${w.icon}買物`;
           emitFx("gold", h.x, h.y, `${w.icon}購入!`, "#f4c542");
+          k.emit('dialogue:trigger', { hero: h, trigger: 'buy', major: false, vars: { item: w.name } });
           if (h.isMain) k.emit('sfx:play', { id: 'buy' });
           return true;
         }
@@ -216,30 +207,26 @@
           h.items.push({ ...it });
           if (it.life) h.lifespan += it.life;
           calcPower(h);
-          h.bubble = `${it.icon}入手!`;
-          h.bubbleTtl = 3;
           h.act = `${it.icon}買物`;
           emitFx("gold", h.x, h.y, `${it.icon}購入!`, "#55d6ff");
+          k.emit('dialogue:trigger', { hero: h, trigger: 'buy', major: false, vars: { item: it.name } });
           if (h.isMain) k.emit('sfx:play', { id: 'buy' });
           return true;
         }
         return false;
       }
 
-      // ターゲットへ向かって1〜2歩歩く
       function moveHero(h) {
         const pickStepToward = (tx, ty) => {
           const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]].filter(([dx, dy]) => world.isWalkable(h.x + dx, h.y + dy));
           if (!dirs.length) return false;
           dirs.sort((a, b) => Math.hypot((h.x + a[0]) - tx, (h.y + a[1]) - ty) - Math.hypot((h.x + b[0]) - tx, (h.y + b[1]) - ty));
-          // 少し揺らぎを入れて自然な歩き方に
           const pickIdx = Math.random() < 0.8 ? 0 : Math.min(1, dirs.length - 1);
           h.x += dirs[pickIdx][0];
           h.y += dirs[pickIdx][1];
           return true;
         };
 
-        // 手動目的地または指示ターゲットへ向かう
         if (h.tx !== null && h.ty !== null) {
           const dist = Math.hypot(h.tx - h.x, h.ty - h.y);
           if (dist <= 2) {
@@ -253,33 +240,37 @@
           return;
         }
 
-        // 町付近に滞在中なら、のんびり日常（鍛錬・勉強・買物・遊び）
         const nearTown = world.landmarks.find(l => (l.type === "capital" || l.type === "town" || l.type === "village") && Math.hypot(l.x - h.x, l.y - h.y) <= 6);
         if (nearTown && h.stayMonths > 0 && h.order === "town") {
           h.stayMonths--;
-          // 町の中を1マスうろうろ
           const wd = [[1,0],[-1,0],[0,1],[0,-1],[0,0]].filter(([dx, dy]) => world.isWalkable(h.x + dx, h.y + dy));
           const [dx, dy] = pick(wd);
           h.x += dx; h.y += dy;
 
           if (tryShop(h)) return;
           const r = Math.random();
-          if (r < 0.30) { h.bonusPow += 2; gainExp(h, 12); h.act = "⚔️鍛錬"; h.bubble = "⚔️鍛錬"; h.bubbleTtl = 2; }
-          else if (r < 0.55) { gainExp(h, 15); h.money += 35; h.act = "📖勉強"; h.bubble = "📖勉強"; h.bubbleTtl = 2; }
-          else if (r < 0.78) { h.money += 55; h.act = "💰仕事"; h.bubble = "💰+55G"; h.bubbleTtl = 2; }
-          else { h.act = "🍺酒場"; h.bubble = "🍺休憩"; h.bubbleTtl = 2; }
+          if (r < 0.30) {
+            h.bonusPow += 2; gainExp(h, 12); h.act = "⚔️鍛錬"; h.bubble = "⚔️鍛錬"; h.bubbleTtl = 2;
+            if (Math.random() < 0.5) k.emit('dialogue:trigger', { hero: h, trigger: 'town_train' });
+          } else if (r < 0.55) {
+            gainExp(h, 15); h.money += 35; h.act = "📖勉強"; h.bubble = "📖勉強"; h.bubbleTtl = 2;
+            if (Math.random() < 0.5) k.emit('dialogue:trigger', { hero: h, trigger: 'town_study' });
+          } else if (r < 0.78) {
+            h.money += 55; h.act = "💰仕事"; h.bubble = "💰+55G"; h.bubbleTtl = 2;
+          } else {
+            h.act = "🍺酒場"; h.bubble = "🍺休憩"; h.bubbleTtl = 2;
+            if (Math.random() < 0.5) k.emit('dialogue:trigger', { hero: h, trigger: 'town_rest' });
+          }
           return;
         }
 
-        // 指示に応じて次の目的地を選ぶ
         if (h.order === "town") {
           const t = pick(world.landmarks.filter(l => l.type === "capital" || l.type === "town" || l.type === "village"));
           if (t) { h.tx = t.x; h.ty = t.y; h.act = "🏘️町へ"; }
         } else if (h.order === "hunt") {
           const aliveM = monsters.filter(m => m.alive).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
           if (aliveM.length) {
-            const targetM = aliveM[0];
-            pickStepToward(targetM.x, targetM.y);
+            pickStepToward(aliveM[0].x, aliveM[0].y);
             h.act = "⚔️狩り";
           }
         } else if (h.order === "dungeon") {
@@ -314,7 +305,6 @@
           const b = pick(world.landmarks.filter(l => l.type === "bandit"));
           if (b) { h.tx = b.x; h.ty = b.y; h.act = "🏴‍☠️略奪"; }
         } else {
-          // 自由放浪
           const l = pick(world.landmarks);
           if (l && Math.random() < 0.25) { h.tx = l.x; h.ty = l.y; }
           const dirs = [[2,0],[-2,0],[0,2],[0,-2]].filter(([dx, dy]) => world.isWalkable(h.x + dx, h.y + dy));
@@ -323,9 +313,8 @@
         }
       }
 
-      // 戦闘・ライバル対決・拠点イベント・領土制圧
       function resolveEncounters(h) {
-        // 1. 16×16 ドラゴンとの決戦！
+        // 1. ドラゴン決戦
         for (const dr of dragons) {
           if (!dr.alive) continue;
           if (Math.hypot(dr.x - h.x, dr.y - h.y) <= 5) {
@@ -338,23 +327,21 @@
               h.money += dr.reward;
               h.bonusPow += 20;
               gainExp(h, 120);
-              h.bubble = "🏆古龍討伐!!";
-              h.bubbleTtl = 5;
               h.act = "🐉英雄";
               emitFx("explosion", dr.x, dr.y, `🐉討伐! +${dr.reward}G`, "#ffd400");
+              k.emit('dialogue:trigger', { hero: h, trigger: 'dragon_win', major: true });
               k.emit('sfx:play', { id: 'dragon' });
               k.emit('news:push', { text: `🐉【伝説達成】${h.isMain ? "主役" : "ライバル"}「${h.name}」が${dr.name}を討伐した！！`, type: 'major' });
             } else {
               h.lifespan = Math.max(h.age + 2, h.lifespan - 1);
-              h.bubble = "🔥竜に敗走";
-              h.bubbleTtl = 3;
               emitFx("hit", h.x, h.y, "🔥大ダメージ!", "#ff4a5a");
+              k.emit('dialogue:trigger', { hero: h, trigger: 'dragon_lose', major: true });
             }
             return;
           }
         }
 
-        // 2. ライバルとの遭遇＆直接対決！
+        // 2. ライバル直接対決
         if (h.isMain) {
           for (const rv of heroes.slice(1)) {
             if (!rv.alive) continue;
@@ -363,27 +350,29 @@
               h.rivalDuels++;
               rv.rivalDuels++;
               emitFx("slash", h.x, h.y, "⚡ライバル戦!", "#c58bff");
+              const rvShort = rv.name.split("・")[0];
               if (h.power * (0.85 + Math.random() * 0.35) >= rv.power) {
                 gainExp(h, 45);
                 h.bonusPow += 5;
                 h.money += 180;
-                h.bubble = "🏆ライバル勝利!";
                 rv.bubble = "💢次は負けん";
+                rv.bubbleTtl = 4;
+                k.emit('dialogue:trigger', { hero: h, trigger: 'rival_win', major: true, vars: { target: rvShort } });
                 k.emit('news:push', { text: `⚔️【宿命の対決】主役「${h.name}」がライバル「${rv.name}」との一騎打ちに勝利！`, type: 'rival' });
               } else {
                 gainExp(h, 30);
                 rv.bonusPow += 5;
-                h.bubble = "🔥雪辱を誓う";
                 rv.bubble = "😏俺の勝ちだ";
+                rv.bubbleTtl = 4;
+                k.emit('dialogue:trigger', { hero: h, trigger: 'rival_lose', major: true, vars: { target: rvShort } });
                 k.emit('news:push', { text: `🔥【宿命の対決】ライバル「${rv.name}」に惜敗！しかし経験を得た。`, type: 'rival' });
               }
-              h.bubbleTtl = 4; rv.bubbleTtl = 4;
               return;
             }
           }
         }
 
-        // 3. モンスターとの戦闘
+        // 3. モンスター戦闘
         const foe = monsters.find(m => m.alive && Math.hypot(m.x - h.x, m.y - h.y) <= 4);
         if (foe) {
           emitFx("slash", foe.x, foe.y, "", "#ffffff");
@@ -397,6 +386,9 @@
             h.bubbleTtl = 2;
             h.act = "⚔️勝利";
             emitFx("hit", foe.x, foe.y, `+${foe.reward}G`, "#f4c542");
+            if (foe.rank === 2) {
+              k.emit('dialogue:trigger', { hero: h, trigger: 'boss', major: true });
+            }
             if (h.isMain) k.emit('sfx:play', { id: 'hit' });
           } else {
             h.money = Math.max(0, h.money - Math.round(foe.reward * 0.3));
@@ -407,7 +399,7 @@
           return;
         }
 
-        // 4. 戦争中の敵領土に踏み込んだら領土を直接塗り替え！
+        // 4. 戦争中の敵領土制圧
         const cellOwner = world.OWNER[h.y * world.W + h.x];
         if (h.nationId && cellOwner && cellOwner !== h.nationId) {
           if (world.relations[relKey(h.nationId, cellOwner)] === "war" && h.power >= 35 && Math.random() < 0.45) {
@@ -415,18 +407,17 @@
             h.conquests++;
             h.money += 220;
             gainExp(h, 35);
-            h.bubble = "🏴領土制圧!";
-            h.bubbleTtl = 3;
             h.act = "🔥戦功";
             const nat = DATA.nations.find(n => n.id === h.nationId);
             emitFx("explosion", h.x, h.y, `🏴${nat?.short}制圧!`, nat?.color || "#ff4a5a");
+            k.emit('dialogue:trigger', { hero: h, trigger: 'conquer', major: true });
             if (h.isMain) k.emit('sfx:play', { id: 'war' });
             k.emit('news:push', { text: `🏴【戦功】${h.name}が敵領土を切り取り、${nat?.short}の勢力を拡大！`, type: 'war' });
             return;
           }
         }
 
-        // 5. 拠点イベント（神殿で回復/祝福、町で自動買物）
+        // 5. 拠点イベント
         const lm = world.landmarks.find(l => Math.hypot(l.x - h.x, l.y - h.y) <= 3);
         if (lm) {
           if (lm.type === "shrine" && Math.random() < 0.4) {
@@ -441,7 +432,6 @@
         }
       }
 
-      // 国家間の外交・戦争シミュレーション（主役＆ライバルの戦力が国家戦力に直結）
       function stepWorldPolitics() {
         if (Math.random() < 0.14) {
           const a = pick(DATA.nations);
@@ -462,7 +452,6 @@
           }
         }
 
-        // 戦争中の国同士が国境で領土を奪い合う
         if (Math.random() < 0.35) {
           const warPairs = [];
           for (let i = 1; i <= 5; i++) {
@@ -489,7 +478,6 @@
         }
       }
 
-      // ストーリー5章の達成チェック
       function checkStoryChapter() {
         const m = heroes[0];
         if (!m || !m.alive || chapter >= 5) return;
@@ -516,7 +504,6 @@
         return { year, month, chapter, heroes, focusIdx, npcs, monsters, dragons, legacy };
       }
 
-      // ===== イベント購読 =====
       k.on('world:ready', w => {
         world = w;
         if (!heroes.length) startNewLife(false);
@@ -558,7 +545,6 @@
         k.emit('sim:updated', getSnapshot());
       });
 
-      // 次世代への魂の継承（転生ループ）
       k.on('sim:nextGeneration', () => {
         const m = heroes[0];
         if (m) {
@@ -584,7 +570,6 @@
         k.emit('save:request', { silent: true });
       });
 
-      // 神の介入適用
       k.on('sim:miracle', ({ miracleId }) => {
         const m = heroes[0];
         if (!m || !world) return;
@@ -594,27 +579,19 @@
           m.bonusPow += 15;
           gainExp(m, 65);
           calcPower(m);
-          m.bubble = "⚡天啓!";
-          m.bubbleTtl = 4;
           emitFx("thunder", m.x, m.y, "⚡戦力+15!", "#ffe066");
           k.emit('news:push', { text: `⚡【神の落雷】主役「${m.name}」に天啓が降り注いだ！`, type: 'god' });
         } else if (miracleId === "gift") {
           m.weapon = { id: "divine", name: "神造の聖剣", icon: "✨🗡️", pow: 85 };
           calcPower(m);
-          m.bubble = "✨神器授与!";
-          m.bubbleTtl = 4;
           emitFx("classup", m.x, m.y, "✨神器降臨!", "#ffd400");
           k.emit('news:push', { text: `🗡️【神器降臨】神が主役「${m.name}」へ神造の聖剣を授けた！`, type: 'god' });
         } else if (miracleId === "gold") {
           m.money += 700;
-          m.bubble = "💰+700G!";
-          m.bubbleTtl = 3;
           emitFx("gold", m.x, m.y, "💰+700G!", "#f4c542");
           k.emit('news:push', { text: `💰【金貨の雨】主役の頭上に祝福の金貨(+700G)が降り注いだ！`, type: 'god' });
         } else if (miracleId === "youth") {
           m.lifespan += 15;
-          m.bubble = "💚若返り+15年";
-          m.bubbleTtl = 4;
           emitFx("heal", m.x, m.y, "💚寿命+15年!", "#4cd97b");
           k.emit('news:push', { text: `💚【若返りの泉】神の癒やしにより主役の寿命が15年延びた！`, type: 'god' });
         } else if (miracleId === "war") {
@@ -632,10 +609,10 @@
           emitFx("explosion", p.x, p.y, "🐉古龍降臨!", "#ff4a5a");
           k.emit('news:push', { text: `🐉【古龍降臨】主役の近くに紅蓮の古龍が舞い降りた！`, type: 'war' });
         }
+        k.emit('dialogue:trigger', { hero: m, trigger: 'god', major: true });
         k.emit('sim:updated', getSnapshot());
       });
 
-      // ===== メインシミュレーション・ティック（1ティック＝1ヶ月） =====
       k.on('kernel:tick', () => {
         if (!world || !heroes.length) return;
 
@@ -645,7 +622,6 @@
           year += 1;
         }
 
-        // モンスター＆ドラゴンの徘徊・復活
         for (const m of monsters) {
           if (!m.alive) {
             if (--m.respawn <= 0) m.alive = true;
@@ -675,7 +651,6 @@
           }
         }
 
-        // メイン1 ＋ ライバル3 の行動進行
         for (const h of heroes) {
           if (!h.alive) continue;
           if (h.bubbleTtl > 0 && --h.bubbleTtl === 0) h.bubble = "";
@@ -687,22 +662,19 @@
             const jm = DATA.jobMeta[h.jobId] || { inc: 30 };
             h.money += jm.inc;
 
-            // 老境イベント（寿命の85%到達）
             if (h.isMain && h.age === Math.floor(h.lifespan * 0.85)) {
+              k.emit('dialogue:trigger', { hero: h, trigger: 'old', major: true });
               k.emit('news:push', { text: `🌅【老境】主役「${h.name}」は${h.age}歳を迎えた。伝説を次世代へ託す時が近づいている…`, type: 'major' });
             }
 
-            // 寿命到達
             if (h.age >= h.lifespan) {
               h.alive = false;
               h.act = "💀永眠";
-              h.bubble = "🌟天寿全う";
-              h.bubbleTtl = 99;
               if (h.isMain) {
+                k.emit('dialogue:trigger', { hero: h, trigger: 'death', major: true });
                 k.emit('sfx:play', { id: 'death' });
                 k.emit('sim:mainDied', { hero: h, legacy, chapter });
               } else {
-                // ライバルが寿命を迎えたら新しいライバルが台頭する
                 k.emit('news:push', { text: `🕯️ライバル「${h.name}」が${h.age}歳で永眠。新たな好敵手が台頭した！`, type: 'rival' });
                 heroes[h.slot] = createHero(h.slot, false);
               }
