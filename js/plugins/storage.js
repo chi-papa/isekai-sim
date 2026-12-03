@@ -3,7 +3,8 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_chronicle_512_v1';
+      const KEY = 'isekai_chronicle_512_v2';
+      try { localStorage.removeItem('isekai_chronicle_512_v1'); } catch (e) {}
 
       k.on('save:request', (opts = {}) => {
         const payload = { data: {} };
