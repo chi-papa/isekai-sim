@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>異世界転生クロニクル 512</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 <div id="app">
@@ -41,9 +41,6 @@
     <span class="ticker-txt" id="ui-ticker">神の法則のもと、新たな異世界が創造されました…</span>
   </div>
 
-  <!-- パーティメンバー帯（ギルドで仲間ができると表示・吹き出し＆関係アイコン付き） -->
-  <div class="party-strip hidden" id="ui-party-strip"></div>
-
   <!-- RPG風イベントセリフ枠 -->
   <div class="speech-box" id="ui-speech">
     <canvas id="ui-speech-cv" width="12" height="12"></canvas>
@@ -53,26 +50,7 @@
     </div>
   </div>
 
-  <!-- 1フロア・ダンジョン攻略パネル（迷宮突入時に表示） -->
-  <section class="dungeon-panel hidden" id="dungeon-panel">
-    <div class="dg-head">
-      <span id="dg-title">🕳️ 古代迷宮（1F）</span>
-      <div class="dg-actions">
-        <button id="btn-dg-skip">⏭️スキップ</button>
-        <button id="btn-dg-close">✕</button>
-      </div>
-    </div>
-    <div class="dg-sub" id="dg-sub">スタート(S)からゴール(G)を目指せ！</div>
-    <div class="dg-board-wrap">
-      <div class="dg-grid" id="dg-grid"></div>
-    </div>
-    <div class="dg-footer">
-      <span id="dg-status">探索中…</span>
-      <div class="dg-prog-bg"><div class="dg-prog-fill" id="dg-bar"></div></div>
-    </div>
-  </section>
-
-  <!-- 左下：観察中キャラのコンパクトカード -->
+  <!-- 左下：観察中キャラのコンパクトカード（タップで詳細ステータス） -->
   <section class="focus-card" id="ui-focus-card">
     <div class="fc-head">
       <span class="role-pill" id="ui-role-pill">★主役</span>
@@ -126,7 +104,7 @@
 
   <section class="drawer" id="drawer-status">
     <div class="drawer-head">
-      <span>📋 キャラクター詳細・パーティ関係</span>
+      <span>📋 キャラクター詳細ステータス</span>
       <button class="close-btn" data-close>✕</button>
     </div>
     <div id="ui-status-body" class="drawer-body"></div>
@@ -163,8 +141,7 @@
         <button id="btn-copy-seed">📋 シードをコピー</button>
         <button id="btn-new-world" class="gold">🎲 ランダム新世界</button>
         <button id="btn-save-now">💾 今すぐ保存</button>
-        <button id="btn-to-title">🏠 タイトル画面へ</button>
-        <button id="btn-hard-reset" class="danger" style="grid-column:1/-1">🗑️ 継承ごと完全初期化</button>
+        <button id="btn-hard-reset" class="danger">🗑️ 継承ごと初期化</button>
       </div>
     </div>
   </section>
@@ -182,119 +159,27 @@
     <div class="modal-card">
       <h2>🌟 伝説の終幕と魂の継承</h2>
       <div id="ui-legacy-summary" class="legacy-summary"></div>
-      <button id="btn-next-gen" class="gold full-btn">✨ 魂を引き継いで次世代のキャラを作る</button>
-    </div>
-  </div>
-
-  <!-- オープニングタイトル ＆ キャラ作成 ＆ 能力ガチャ画面 -->
-  <div class="opening-overlay" id="screen-opening">
-    <!-- 1. タイトル画面 -->
-    <div class="op-panel" id="view-title">
-      <div class="op-logo-sub">ISEKAI CHRONICLE 512</div>
-      <h1 class="op-logo">異世界転生クロニクル</h1>
-      <p class="op-tagline">広大な512×512ドット絵大陸で、転生者と仲間たちの生き様を見守る箱庭観察RPG</p>
-      <div class="op-showcase" id="op-showcase"></div>
-      <div class="op-btn-stack">
-        <button id="btn-op-continue" class="primary full-btn hidden">▶ つづきから観察する</button>
-        <button id="btn-op-new" class="gold full-btn">✨ はじめから（転生キャラ作成）</button>
-      </div>
-    </div>
-
-    <!-- 2. キャラクター作成（名前・性別・種族・役割・性格・方針） -->
-    <div class="op-panel hidden" id="view-create">
-      <div class="op-step-badge" id="op-step-label">STEP 1 / 2 — 転生者のプロフィール</div>
-      <div class="op-preview-card">
-        <canvas id="op-preview-cv" width="12" height="12"></canvas>
-        <div class="op-preview-meta">
-          <div class="op-input-row">
-            <input type="text" id="op-name-input" maxlength="14" placeholder="キャラクター名">
-            <button id="btn-op-randname" type="button">🎲</button>
-          </div>
-          <div class="op-preview-mods" id="op-mod-preview">補正計算中…</div>
-        </div>
-      </div>
-
-      <div class="op-field">
-        <label>性別</label>
-        <div class="chip-group" id="op-gender-list"></div>
-      </div>
-      <div class="op-field">
-        <label>種族</label>
-        <div class="chip-group" id="op-race-list"></div>
-      </div>
-      <div class="op-field">
-        <label>初期の役割（職業系統）</label>
-        <div class="chip-group" id="op-role-list"></div>
-      </div>
-      <div class="op-field">
-        <label>性格（セリフ・パーティ相性に影響）</label>
-        <div class="chip-group" id="op-pers-list"></div>
-      </div>
-      <div class="op-field">
-        <label>初期の生き方方針</label>
-        <div class="chip-group" id="op-order-list"></div>
-      </div>
-
-      <div class="op-nav-row">
-        <button id="btn-op-back-title">← タイトル</button>
-        <button id="btn-op-to-gacha" class="gold" style="flex:1">次へ：能力＆チートガチャ →</button>
-      </div>
-    </div>
-
-    <!-- 3. ステータス＆チート能力ガチャ（やり直し自由） -->
-    <div class="op-panel hidden" id="view-gacha">
-      <div class="op-step-badge">STEP 2 / 2 — ステータス＆チート能力ガチャ</div>
-      <div class="gacha-card" id="op-gacha-card">
-        <div class="gacha-hero-row">
-          <canvas id="op-gacha-cv" width="12" height="12"></canvas>
-          <div style="flex:1;min-width:0">
-            <div class="gacha-name" id="op-gacha-name">---</div>
-            <div class="gacha-tags" id="op-gacha-tags">---</div>
-          </div>
-          <span class="gacha-count" id="op-gacha-count">1回目</span>
-        </div>
-
-        <div class="gacha-cheat-box" id="op-gacha-cheat-box">
-          <div class="gacha-cheat-head">
-            <span>✨ 獲得チート能力（1つ）</span>
-            <b id="op-cheat-rarity" class="rare-N">[N]</b>
-          </div>
-          <div class="gacha-cheat-name" id="op-cheat-name">---</div>
-          <div class="gacha-cheat-desc" id="op-cheat-desc">---</div>
-        </div>
-
-        <div class="gacha-stats-grid" id="op-gacha-stats"></div>
-      </div>
-
-      <button id="btn-op-reroll" class="primary full-btn">🎲 能力＆チートガチャをやり直す</button>
-      <div class="op-nav-row">
-        <button id="btn-op-back-create">← プロフィール</button>
-        <button id="btn-op-confirm" class="gold" style="flex:1">🌟 この魂で異世界へ転生！</button>
-      </div>
+      <button id="btn-next-gen" class="gold full-btn">✨ 魂を引き継いで次世代へ転生</button>
     </div>
   </div>
 </div>
 <div class="toast" id="ui-toast"></div>
 
-<!-- コア＆スプライト＆データ -->
-<script src="js/kernel.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/data.js"></script>
+<!-- コア＆スプライト＆データ（?v=3でキャッシュ回避） -->
+<script src="js/kernel.js?v=3"></script>
+<script src="js/sprites.js?v=3"></script>
+<script src="js/data.js?v=3"></script>
 
 <!-- プラグイン群 -->
-<script src="js/plugins/registry.js"></script>
-<script src="js/plugins/world.js"></script>
-<script src="js/plugins/sim.js"></script>
-<script src="js/plugins/dialogue.js"></script>
-<script src="js/plugins/party.js"></script>
-<script src="js/plugins/dungeon.js"></script>
-<script src="js/plugins/god.js"></script>
-<script src="js/plugins/renderer.js"></script>
-<script src="js/plugins/storage.js"></script>
-<script src="js/plugins/ui.js"></script>
-<script src="js/plugins/opening.js"></script>
+<script src="js/plugins/world.js?v=3"></script>
+<script src="js/plugins/sim.js?v=3"></script>
+<script src="js/plugins/dialogue.js?v=3"></script>
+<script src="js/plugins/god.js?v=3"></script>
+<script src="js/plugins/renderer.js?v=3"></script>
+<script src="js/plugins/storage.js?v=3"></script>
+<script src="js/plugins/ui.js?v=3"></script>
 
 <!-- 起動 -->
-<script src="js/main.js"></script>
+<script src="js/main.js?v=3"></script>
 </body>
 </html>
