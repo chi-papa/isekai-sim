@@ -2,7 +2,7 @@
   'use strict';
 
   kernel.on('load:empty', () => {
-    kernel.emit('world:generate');
+    kernel.emit('world:generate', {});
     kernel.start();
   });
 
