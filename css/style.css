@@ -201,6 +201,42 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
 .ticker-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
 .ticker-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
 
+/* レトロRPG風 イベントセリフ枠 */
+.speech-box {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 178px);
+  transform: translate(-50%, 10px);
+  width: min(360px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(14, 13, 28, 0.94);
+  border: 2px solid #f4c542;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s, transform 0.22s;
+  z-index: 35;
+}
+.speech-box.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.speech-box canvas {
+  width: 36px;
+  height: 36px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+}
+.speech-body { min-width: 0; flex: 1; }
+.speech-name { font-size: 10px; font-weight: 800; color: var(--gold); margin-bottom: 2px; }
+.speech-text { font-size: 12px; font-weight: 700; color: #fff; line-height: 1.35; }
+
 /* 左下：観察中キャラカード */
 .focus-card {
   position: fixed;
