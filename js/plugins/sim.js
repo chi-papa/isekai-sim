@@ -4,6 +4,9 @@
   const DATA = window.GAME_DATA;
   const { pick, randInt, clamp } = window.GAME_UTIL;
 
+  // 8方向ベクトル
+  const DIRS8 = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+
   kernel.register('sim', {
     init(k) {
       let world = null;
@@ -20,6 +23,7 @@
         generation: 1,
         soulLevel: 0,
         heirloom: null,
+        heirloomArmor: null,
         hallOfFame: []
       };
 
@@ -38,64 +42,158 @@
         return pick(pool.length ? pool : DATA.cheats);
       }
 
+      function getGuildRankInfo(pts) {
+        let cur = DATA.guildRanks[0];
+        for (const r of DATA.guildRanks) {
+          if (pts >= r.pts) cur = r;
+        }
+        return cur;
+      }
+
+      function syncJobAbilities(h) {
+        const jm = DATA.jobMeta[h.jobId];
+        if (!jm) return;
+        for (const sk of jm.skills || []) {
+          if (!h.skills.includes(sk)) h.skills.push(sk);
+        }
+        for (const sp of jm.spells || []) {
+          if (!h.spells.includes(sp)) h.spells.push(sp);
+        }
+      }
+
+      function calcStats(h) {
+        const race = DATA.races.find(r => r.id === h.raceId);
+        const jm = DATA.jobMeta[h.jobId] || { pow: 12, def: 6, hp: 45, mp: 10 };
+        const cheat = DATA.cheats.find(c => c.id === h.cheatId);
+        const gInfo = getGuildRankInfo(h.guildPts || 0);
+        h.guildRank = gInfo.rank;
+
+        const wPow = h.weapon ? h.weapon.pow : 0;
+        const aDef = h.armor ? h.armor.def : 0;
+        const aHp  = h.armor ? h.armor.hp  : 0;
+        const ageMod = h.age < 15 ? 0.88 : h.age >= 68 ? 0.85 : 1.0;
+
+        const basePow = (jm.pow + h.lv * 3.2) * (race?.powMod || 1) * (cheat?.powMod || 1);
+        const baseDef = (jm.def + h.lv * 1.8) * (race?.defMod || 1);
+
+        h.power = Math.max(8, Math.round((basePow + h.bonusPow + wPow + gInfo.bonus) * ageMod));
+        h.def   = Math.max(4, Math.round((baseDef + aDef + gInfo.bonus * 0.5) * ageMod));
+        h.maxHp = Math.round(jm.hp + h.lv * 8 + aHp);
+        h.maxMp = Math.round(jm.mp + h.lv * 4);
+        h.hp = clamp(h.hp, 1, h.maxHp);
+        h.mp = clamp(h.mp, 0, h.maxMp);
+      }
+
       function createHero(slot, isMain) {
         const nation = DATA.nations[slot % DATA.nations.length];
         const cap = world.landmarks.find(l => l.type === "capital" && l.nationId === nation.id) || { x: 256, y: 256 };
         const startPos = world.findNearestLand(cap.x + randInt(-10, 10), cap.y + randInt(-10, 10), 40);
         const race = pick(DATA.races);
-        const starterJobs = ["warrior_app", "thief_app", "priest_app"];
-        const jobId = pick(starterJobs);
+        const jobId = pick(["warrior_app", "thief_app", "priest_app"]);
         const cheat = rollCheat(isMain ? legacy.soulLevel : 0);
         const baseLife = randInt(race.lifespan[0], race.lifespan[1]) + (cheat.lifeMod || 0);
-        const personalities = ["hot", "cool", "chill", "bold"];
 
         const h = {
           slot,
           isMain,
           name: `${pick(DATA.names.first)}・${pick(DATA.names.last)}`,
-          personality: pick(personalities),
+          personality: pick(["hot", "cool", "chill", "bold"]),
           raceId: race.id,
           jobId,
           nationId: nation.id,
           cheatId: cheat.id,
-          order: isMain ? "town" : pick(["hunt", "dungeon", "war", "town"]),
+          order: isMain ? "town" : pick(["hunt", "guild", "dungeon", "war", "church"]),
           age: 12,
           ageMonths: 0,
-          lifespan: Math.max(45, baseLife + (isMain ? legacy.soulLevel * 2 : 0)),
+          lifespan: Math.max(48, baseLife + (isMain ? legacy.soulLevel * 2 : 0)),
           alive: true,
           lv: 1,
           exp: 0,
-          money: 150 + (isMain ? legacy.soulLevel * 120 : 0),
+          hp: 50, maxHp: 50,
+          mp: 15, maxMp: 15,
+          power: 12, def: 6,
+          faith: 10,
+          guildPts: 0,
+          guildRank: "F",
+          money: 160 + (isMain ? legacy.soulLevel * 120 : 0),
           bonusPow: isMain ? legacy.soulLevel * 6 : 0,
           weapon: isMain && legacy.heirloom ? { ...legacy.heirloom } : null,
-          items: [],
+          armor:  isMain && legacy.heirloomArmor ? { ...legacy.heirloomArmor } : null,
+          skills: [],
+          spells: [],
           kills: 0,
           conquests: 0,
           rivalDuels: 0,
           dragonKills: 0,
-          power: 12,
+          rareFound: 0,
           x: startPos.x, y: startPos.y,
           rx: startPos.x, ry: startPos.y,
           tx: null, ty: null,
+          // 行き止まり・歩けない方向記憶用
+          blockedDirs: [],
+          stuckCount: 0,
+          lastDir: -1,
           stayMonths: 4,
           act: "✨誕生",
           bubble: "✨転生!",
           bubbleTtl: 3,
           metRival: false
         };
-        calcPower(h);
+        syncJobAbilities(h);
+        calcStats(h);
+        h.hp = h.maxHp;
+        h.mp = h.maxMp;
         return h;
       }
 
-      function calcPower(h) {
-        const race = DATA.races.find(r => r.id === h.raceId);
-        const jm = DATA.jobMeta[h.jobId] || { pow: 12 };
-        const cheat = DATA.cheats.find(c => c.id === h.cheatId);
-        const wPow = h.weapon ? h.weapon.pow : 0;
-        const iPow = h.items.reduce((s, it) => s + (it.pow || 0), 0);
-        const ageMod = h.age < 15 ? 0.85 : h.age >= 68 ? 0.85 : 1.0;
-        const base = (jm.pow + h.lv * 3.2) * (race?.powMod || 1) * (cheat?.powMod || 1);
-        h.power = Math.max(8, Math.round((base + h.bonusPow + wPow + iPow) * ageMod));
+      // ===== 歩けない方向を避け、失敗した方向には次は行こうとしない移動アルゴリズム =====
+      function stepMoveSmart(h, targetX, targetY) {
+        // まず現在位置から全8方向のうち「歩ける」方向と「歩けない」方向を分類
+        const desiredIdxOrder = DIRS8.map((d, i) => ({
+          i, dx: d[0], dy: d[1],
+          score: targetX !== null
+            ? Math.hypot((h.x + d[0]) - targetX, (h.y + d[1]) - targetY)
+            : (i === h.lastDir ? -0.6 : Math.random() * 2) // ランダム歩行時は直進寄り
+        })).sort((a, b) => a.score - b.score);
+
+        let moved = false;
+        for (const cand of desiredIdxOrder) {
+          // 直前に失敗した方向（blockedDirs）はスキップ
+          if (h.blockedDirs.includes(cand.i)) continue;
+
+          const nx = h.x + cand.dx;
+          const ny = h.y + cand.dy;
+          if (world.isWalkable(nx, ny)) {
+            h.x = nx;
+            h.y = ny;
+            h.lastDir = cand.i;
+            h.stuckCount = 0;
+            // 動けたら古いブロック記憶を1つ忘れる（地形を抜けた後また使えるように）
+            if (h.blockedDirs.length) h.blockedDirs.shift();
+            moved = true;
+            break;
+          } else {
+            // 歩けなかった方向を記憶して次は行こうとしない
+            if (!h.blockedDirs.includes(cand.i)) h.blockedDirs.push(cand.i);
+          }
+        }
+
+        // もし全方向がブロック記憶で埋まってしまったら記憶をクリアし、目的地が到達不能なら諦める
+        if (!moved) {
+          h.blockedDirs = [];
+          h.stuckCount = (h.stuckCount || 0) + 1;
+          // 単純に空いている方向へ1歩逃げる
+          const open = DIRS8.filter(([dx, dy]) => world.isWalkable(h.x + dx, h.y + dy));
+          if (open.length) {
+            const [dx, dy] = pick(open);
+            h.x += dx; h.y += dy;
+          }
+          if (h.stuckCount >= 3) {
+            h.tx = null; h.ty = null;
+            h.stuckCount = 0;
+          }
+        }
+        return moved;
       }
 
       function gainExp(h, amount) {
@@ -105,22 +203,25 @@
           h.exp -= need;
           h.lv += 1;
           h.bonusPow += 2;
-          calcPower(h);
+          calcStats(h);
+          h.hp = h.maxHp;
+          h.mp = h.maxMp;
           emitFx("levelup", h.x, h.y, `Lv.${h.lv}!`, "#55d6ff");
           if (h.isMain) k.emit('sfx:play', { id: 'levelup' });
 
           const jm = DATA.jobMeta[h.jobId];
           if (jm && jm.next.length && h.lv >= jm.reqLv) {
-            let nextJob = pick(jm.next);
-            if (h.order === "outlaw" && h.jobId === "thief_app") nextJob = "thief";
-            if (h.order === "outlaw" && h.jobId === "thief") nextJob = "thief_king";
+            const nextJob = pick(jm.next);
             h.jobId = nextJob;
-            calcPower(h);
+            syncJobAbilities(h);
+            calcStats(h);
+            h.hp = h.maxHp;
+            h.mp = h.maxMp;
             emitFx("classup", h.x, h.y, `転職:${jobName(nextJob)}!`, "#ffd400");
             k.emit('dialogue:trigger', { hero: h, trigger: 'classup', major: true, vars: { job: jobName(nextJob) } });
             if (h.isMain) {
               k.emit('sfx:play', { id: 'classup' });
-              k.emit('news:push', { text: `👑【転職進化】主役「${h.name}」がランク${jobRank(nextJob)}【${jobName(nextJob)}】へ覚醒！`, type: 'major' });
+              k.emit('news:push', { text: `👑【転職進化】主役「${h.name}」が【${jobName(nextJob)}】へ覚醒！新たな技・魔法を習得！`, type: 'major' });
             } else {
               k.emit('news:push', { text: `⚡【ライバル進化】${h.name}が【${jobName(nextJob)}】へクラスチェンジ！`, type: 'rival' });
             }
@@ -128,35 +229,125 @@
         }
       }
 
+      function grantRareEquipment(h, source) {
+        const wPool = DATA.weapons.filter(w => w.source === source);
+        const aPool = DATA.armors.filter(a => a.source === source);
+        const pickWeapon = wPool.length && (!aPool.length || Math.random() < 0.55);
+        if (pickWeapon) {
+          const w = pick(wPool);
+          if (!h.weapon || w.pow > h.weapon.pow) {
+            h.weapon = { ...w };
+            h.rareFound++;
+            calcStats(h);
+            emitFx("classup", h.x, h.y, `${w.icon}${w.name}!`, "#ff6b81");
+            k.emit('dialogue:trigger', { hero: h, trigger: 'rare', major: true, vars: { item: w.name } });
+            k.emit('news:push', { text: `✨【超レア入手】${h.name}が[${w.rarity}] ${w.icon}${w.name} を手に入れた！！`, type: 'major' });
+            return true;
+          }
+        } else if (aPool.length) {
+          const a = pick(aPool);
+          if (!h.armor || a.def > h.armor.def) {
+            h.armor = { ...a };
+            h.rareFound++;
+            calcStats(h);
+            emitFx("classup", h.x, h.y, `${a.icon}${a.name}!`, "#ff6b81");
+            k.emit('dialogue:trigger', { hero: h, trigger: 'rare', major: true, vars: { item: a.name } });
+            k.emit('news:push', { text: `✨【超レア入手】${h.name}が[${a.rarity}] ${a.icon}${a.name} を手に入れた！！`, type: 'major' });
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // 戦闘時の「技」「魔法」「回復」判定
+      function computeCombatStrike(h) {
+        // HPが半分以下で回復魔法が使えるなら回復優先
+        if (h.hp < h.maxHp * 0.55) {
+          const healSpell = h.spells.find(s => DATA.spells[s]?.kind === "heal" && h.mp >= DATA.spells[s].mp);
+          if (healSpell) {
+            const sp = DATA.spells[healSpell];
+            h.mp -= sp.mp;
+            const amt = Math.round(h.maxHp * sp.healPct);
+            h.hp = Math.min(h.maxHp, h.hp + amt);
+            emitFx("heal", h.x, h.y, `✨${healSpell} +${amt}`, sp.color);
+          }
+        }
+
+        // 攻撃魔法または技を発動（MPがあれば約55%で発動）
+        if (Math.random() < 0.55) {
+          const atkSpells = h.spells.filter(s => DATA.spells[s]?.kind === "atk" && h.mp >= DATA.spells[s].mp);
+          const usableSkills = h.skills.filter(s => DATA.skills[s] && h.mp >= DATA.skills[s].mp);
+          if (atkSpells.length && (!usableSkills.length || Math.random() < 0.5)) {
+            const sName = pick(atkSpells);
+            const sp = DATA.spells[sName];
+            h.mp -= sp.mp;
+            emitFx("magic", h.x, h.y, `✨${sName}!`, sp.color);
+            return { attack: h.power * sp.mult, label: sName };
+          }
+          if (usableSkills.length) {
+            const skName = pick(usableSkills);
+            const sk = DATA.skills[skName];
+            h.mp -= sk.mp;
+            emitFx("slash", h.x, h.y, `⚔️${skName}!`, sk.color);
+            return { attack: h.power * sk.mult, label: skName };
+          }
+        }
+        return { attack: h.power, label: null };
+      }
+
+      function tryShop(h) {
+        const curW = h.weapon ? h.weapon.pow : 0;
+        const w = DATA.weapons.find(x => x.shop && x.pow > curW && h.money >= x.cost);
+        if (w) {
+          h.money -= w.cost;
+          h.weapon = { ...w };
+          calcStats(h);
+          h.act = `${w.icon}買物`;
+          emitFx("gold", h.x, h.y, `${w.icon}${w.name}`, "#f4c542");
+          k.emit('dialogue:trigger', { hero: h, trigger: 'buy', vars: { item: w.name } });
+          return true;
+        }
+        const curA = h.armor ? h.armor.def : 0;
+        const a = DATA.armors.find(x => x.shop && x.def > curA && h.money >= x.cost);
+        if (a) {
+          h.money -= a.cost;
+          h.armor = { ...a };
+          calcStats(h);
+          h.act = `${a.icon}買物`;
+          emitFx("gold", h.x, h.y, `${a.icon}${a.name}`, "#55d6ff");
+          k.emit('dialogue:trigger', { hero: h, trigger: 'buy', vars: { item: a.name } });
+          return true;
+        }
+        return false;
+      }
+
       function spawnWorldEntities() {
         npcs = [];
-        const towns = world.landmarks.filter(l => l.type === "capital" || l.type === "town" || l.type === "village");
+        const towns = world.landmarks.filter(l => ["capital", "town", "village", "guild", "church"].includes(l.type));
         const npcJobs = ["warrior", "mage", "priest", "thief", "knight", "warrior_app", "priest_app"];
         for (let i = 0; i < 40; i++) {
           const base = towns[i % Math.max(1, towns.length)] || { x: 256, y: 256 };
           const p = world.findNearestLand(base.x + randInt(-18, 18), base.y + randInt(-18, 18), 30);
-          npcs.push({ id: `npc_${i}`, jobId: pick(npcJobs), x: p.x, y: p.y, rx: p.x, ry: p.y });
+          npcs.push({ id: `npc_${i}`, jobId: pick(npcJobs), x: p.x, y: p.y, rx: p.x, ry: p.y, blockedDirs: [], lastDir: -1 });
         }
 
         monsters = [];
-        const dungeons = world.landmarks.filter(l => l.type === "dungeon" || l.type === "bandit");
+        const wilds = world.landmarks.filter(l => ["dungeon", "bandit", "volcano"].includes(l.type));
         for (let i = 0; i < 120; i++) {
-          const nearDungeon = i < 45 && dungeons.length;
-          const anchor = nearDungeon ? dungeons[i % dungeons.length] : { x: randInt(50, 460), y: randInt(50, 460) };
+          const nearWild = i < 50 && wilds.length;
+          const anchor = nearWild ? wilds[i % wilds.length] : { x: randInt(50, 460), y: randInt(50, 460) };
           const p = world.findNearestLand(anchor.x + randInt(-20, 20), anchor.y + randInt(-20, 20), 40);
-          const mRank = nearDungeon ? (i % 5 === 0 ? 2 : 1) : (Math.random() < 0.22 ? 1 : 0);
+          const mRank = nearWild ? (i % 5 === 0 ? 2 : 1) : (Math.random() < 0.22 ? 1 : 0);
           const mIdx = randInt(0, window.SPRITES.MONSTERS.length - 1);
           const mTpl = window.SPRITES.MONSTERS[mIdx];
           const mr = window.SPRITES.MONSTER_RANKS[mRank];
           monsters.push({
-            id: `m_${i}`,
-            monIdx: mIdx,
-            rank: mRank,
+            id: `m_${i}`, monIdx: mIdx, rank: mRank,
             name: `${mRank > 0 ? mr.name : ""}${mTpl.name}`,
             pow: Math.round(mTpl.basePow * mr.mult),
             reward: Math.round(mTpl.reward * mr.mult),
             x: p.x, y: p.y, rx: p.x, ry: p.y,
-            alive: true, respawn: 0
+            alive: true, respawn: 0, blockedDirs: [], lastDir: -1
           });
         }
 
@@ -185,97 +376,74 @@
         k.emit('dialogue:trigger', { hero: heroes[0], trigger: 'born', major: true });
         k.emit('sim:updated', getSnapshot());
         k.emit('camera:focus', { x: heroes[0].x, y: heroes[0].y, instant: true });
-        k.emit('news:push', { text: `🌟第${legacy.generation}代 主役「${heroes[0].name}」が異世界へ転生！3人のライバルと覇を競う物語が始まる。`, type: 'major' });
-      }
-
-      function tryShop(h) {
-        const curPow = h.weapon ? h.weapon.pow : 0;
-        const w = DATA.weapons.find(x => x.pow > curPow && h.money >= x.cost);
-        if (w) {
-          h.money -= w.cost;
-          h.weapon = { ...w };
-          calcPower(h);
-          h.act = `${w.icon}買物`;
-          emitFx("gold", h.x, h.y, `${w.icon}購入!`, "#f4c542");
-          k.emit('dialogue:trigger', { hero: h, trigger: 'buy', major: false, vars: { item: w.name } });
-          if (h.isMain) k.emit('sfx:play', { id: 'buy' });
-          return true;
-        }
-        const it = DATA.items.find(x => !h.items.some(o => o.id === x.id) && h.money >= x.cost);
-        if (it) {
-          h.money -= it.cost;
-          h.items.push({ ...it });
-          if (it.life) h.lifespan += it.life;
-          calcPower(h);
-          h.act = `${it.icon}買物`;
-          emitFx("gold", h.x, h.y, `${it.icon}購入!`, "#55d6ff");
-          k.emit('dialogue:trigger', { hero: h, trigger: 'buy', major: false, vars: { item: it.name } });
-          if (h.isMain) k.emit('sfx:play', { id: 'buy' });
-          return true;
-        }
-        return false;
+        k.emit('news:push', { text: `🌟第${legacy.generation}代 主役「${heroes[0].name}」が転生！神の法則が支配する大陸で物語が始まる。`, type: 'major' });
       }
 
       function moveHero(h) {
-        const pickStepToward = (tx, ty) => {
-          const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]].filter(([dx, dy]) => world.isWalkable(h.x + dx, h.y + dy));
-          if (!dirs.length) return false;
-          dirs.sort((a, b) => Math.hypot((h.x + a[0]) - tx, (h.y + a[1]) - ty) - Math.hypot((h.x + b[0]) - tx, (h.y + b[1]) - ty));
-          const pickIdx = Math.random() < 0.8 ? 0 : Math.min(1, dirs.length - 1);
-          h.x += dirs[pickIdx][0];
-          h.y += dirs[pickIdx][1];
-          return true;
-        };
+        // HPが30%以下なら最寄りの教会か町へ自動で回復に向かう
+        if (h.hp < h.maxHp * 0.3 && h.tx === null) {
+          const safe = world.landmarks
+            .filter(l => l.type === "church" || l.type === "capital" || l.type === "town")
+            .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
+          if (safe) { h.tx = safe.x; h.ty = safe.y; h.act = "🏥回復へ"; }
+        }
 
         if (h.tx !== null && h.ty !== null) {
-          const dist = Math.hypot(h.tx - h.x, h.ty - h.y);
-          if (dist <= 2) {
+          if (Math.hypot(h.tx - h.x, h.ty - h.y) <= 2) {
             h.tx = null; h.ty = null;
-            h.stayMonths = randInt(3, 5);
+            h.stayMonths = randInt(2, 4);
             h.bubble = "📍到着";
             h.bubbleTtl = 2;
             return;
           }
-          pickStepToward(h.tx, h.ty);
+          stepMoveSmart(h, h.tx, h.ty);
           return;
         }
 
-        const nearTown = world.landmarks.find(l => (l.type === "capital" || l.type === "town" || l.type === "village") && Math.hypot(l.x - h.x, l.y - h.y) <= 6);
+        const nearTown = world.landmarks.find(l => ["capital", "town", "village"].includes(l.type) && Math.hypot(l.x - h.x, l.y - h.y) <= 6);
         if (nearTown && h.stayMonths > 0 && h.order === "town") {
           h.stayMonths--;
-          const wd = [[1,0],[-1,0],[0,1],[0,-1],[0,0]].filter(([dx, dy]) => world.isWalkable(h.x + dx, h.y + dy));
-          const [dx, dy] = pick(wd);
-          h.x += dx; h.y += dy;
-
+          stepMoveSmart(h, null, null);
+          h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.25));
+          h.mp = Math.min(h.maxMp, h.mp + Math.round(h.maxMp * 0.35));
           if (tryShop(h)) return;
           const r = Math.random();
-          if (r < 0.30) {
+          if (r < 0.32) {
             h.bonusPow += 2; gainExp(h, 12); h.act = "⚔️鍛錬"; h.bubble = "⚔️鍛錬"; h.bubbleTtl = 2;
-            if (Math.random() < 0.5) k.emit('dialogue:trigger', { hero: h, trigger: 'town_train' });
-          } else if (r < 0.55) {
+            if (Math.random() < 0.45) k.emit('dialogue:trigger', { hero: h, trigger: 'town_train' });
+          } else if (r < 0.58) {
             gainExp(h, 15); h.money += 35; h.act = "📖勉強"; h.bubble = "📖勉強"; h.bubbleTtl = 2;
-            if (Math.random() < 0.5) k.emit('dialogue:trigger', { hero: h, trigger: 'town_study' });
-          } else if (r < 0.78) {
+            if (Math.random() < 0.45) k.emit('dialogue:trigger', { hero: h, trigger: 'town_study' });
+          } else if (r < 0.80) {
             h.money += 55; h.act = "💰仕事"; h.bubble = "💰+55G"; h.bubbleTtl = 2;
           } else {
-            h.act = "🍺酒場"; h.bubble = "🍺休憩"; h.bubbleTtl = 2;
-            if (Math.random() < 0.5) k.emit('dialogue:trigger', { hero: h, trigger: 'town_rest' });
+            h.act = "🍺酒場"; h.bubble = "🍺休息"; h.bubbleTtl = 2;
+            if (Math.random() < 0.45) k.emit('dialogue:trigger', { hero: h, trigger: 'town_rest' });
           }
           return;
         }
 
+        // 指示に応じた目的地決定
         if (h.order === "town") {
-          const t = pick(world.landmarks.filter(l => l.type === "capital" || l.type === "town" || l.type === "village"));
+          const t = pick(world.landmarks.filter(l => ["capital", "town", "village"].includes(l.type)));
           if (t) { h.tx = t.x; h.ty = t.y; h.act = "🏘️町へ"; }
+        } else if (h.order === "guild") {
+          const g = pick(world.landmarks.filter(l => l.type === "guild"));
+          if (g) { h.tx = g.x; h.ty = g.y; h.act = "📜ギルド"; }
+        } else if (h.order === "church") {
+          const ch = pick(world.landmarks.filter(l => l.type === "church"));
+          if (ch) { h.tx = ch.x; h.ty = ch.y; h.act = "⛪巡礼"; }
         } else if (h.order === "hunt") {
           const aliveM = monsters.filter(m => m.alive).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
           if (aliveM.length) {
-            pickStepToward(aliveM[0].x, aliveM[0].y);
+            stepMoveSmart(h, aliveM[0].x, aliveM[0].y);
             h.act = "⚔️狩り";
           }
         } else if (h.order === "dungeon") {
-          const d = pick(world.landmarks.filter(l => l.type === "dungeon"));
-          if (d) { h.tx = d.x; h.ty = d.y; h.act = "🕳️迷宮"; }
+          // 隕石跡が未探索なら最優先、なければ火山や迷宮へ
+          const meteor = world.landmarks.find(l => l.type === "meteor" && !l.looted);
+          const spot = meteor || pick(world.landmarks.filter(l => l.type === "dungeon" || l.type === "volcano"));
+          if (spot) { h.tx = spot.x; h.ty = spot.y; h.act = spot.type === "meteor" ? "☄️隕石へ" : spot.type === "volcano" ? "🌋火山へ" : "🕳️迷宮へ"; }
         } else if (h.order === "war") {
           const enemies = DATA.nations.filter(n => n.id !== h.nationId && world.relations[relKey(h.nationId, n.id)] === "war");
           const targetCap = enemies.length
@@ -284,57 +452,42 @@
           if (targetCap) { h.tx = targetCap.x; h.ty = targetCap.y; h.act = "🛡️出陣"; }
         } else if (h.order === "rival") {
           const rivals = heroes.filter(o => o.slot !== h.slot && o.alive).sort((a, b) => b.power - a.power);
-          if (rivals.length) {
-            pickStepToward(rivals[0].x, rivals[0].y);
-            h.act = "🔥追跡";
-          }
+          if (rivals.length) { stepMoveSmart(h, rivals[0].x, rivals[0].y); h.act = "🔥追跡"; }
         } else if (h.order === "dragon") {
           const dr = dragons.find(d => d.alive);
-          if (dr) {
-            pickStepToward(dr.x, dr.y);
-            h.act = "🐉竜狩";
-          } else {
-            h.act = "🌿探索";
-          }
-        } else if (h.order === "outlaw") {
-          if (h.nationId !== 0) {
-            h.nationId = 0;
-            h.bubble = "🏴‍☠️無法者!";
-            h.bubbleTtl = 3;
-          }
-          const b = pick(world.landmarks.filter(l => l.type === "bandit"));
-          if (b) { h.tx = b.x; h.ty = b.y; h.act = "🏴‍☠️略奪"; }
+          if (dr) { stepMoveSmart(h, dr.x, dr.y); h.act = "🐉竜狩"; }
+          else stepMoveSmart(h, null, null);
         } else {
-          const l = pick(world.landmarks);
-          if (l && Math.random() < 0.25) { h.tx = l.x; h.ty = l.y; }
-          const dirs = [[2,0],[-2,0],[0,2],[0,-2]].filter(([dx, dy]) => world.isWalkable(h.x + dx, h.y + dy));
-          if (dirs.length) { const [dx, dy] = pick(dirs); h.x += dx; h.y += dy; }
-          h.act = "🌿旅路";
+          stepMoveSmart(h, null, null);
         }
       }
 
       function resolveEncounters(h) {
+        // 毎ターンMP微回復
+        h.mp = Math.min(h.maxMp, h.mp + Math.max(2, Math.round(h.maxMp * 0.12)));
+
         // 1. ドラゴン決戦
         for (const dr of dragons) {
           if (!dr.alive) continue;
           if (Math.hypot(dr.x - h.x, dr.y - h.y) <= 5) {
-            emitFx("slash", dr.x, dr.y, "⚔️激突!", "#ff4a5a");
-            if (h.power * (0.85 + Math.random() * 0.45) >= dr.pow) {
+            const strike = computeCombatStrike(h);
+            if (strike.attack * (0.85 + Math.random() * 0.4) >= dr.pow) {
               dr.alive = false;
               dr.respawn = 48;
               h.dragonKills++;
               h.kills++;
               h.money += dr.reward;
               h.bonusPow += 20;
-              gainExp(h, 120);
+              gainExp(h, 130);
               h.act = "🐉英雄";
               emitFx("explosion", dr.x, dr.y, `🐉討伐! +${dr.reward}G`, "#ffd400");
+              grantRareEquipment(h, "dragon");
               k.emit('dialogue:trigger', { hero: h, trigger: 'dragon_win', major: true });
-              k.emit('sfx:play', { id: 'dragon' });
-              k.emit('news:push', { text: `🐉【伝説達成】${h.isMain ? "主役" : "ライバル"}「${h.name}」が${dr.name}を討伐した！！`, type: 'major' });
+              k.emit('news:push', { text: `🐉【伝説達成】${h.isMain ? "主役" : "ライバル"}「${h.name}」が${dr.name}を討伐！！`, type: 'major' });
             } else {
-              h.lifespan = Math.max(h.age + 2, h.lifespan - 1);
-              emitFx("hit", h.x, h.y, "🔥大ダメージ!", "#ff4a5a");
+              const dmg = Math.max(10, Math.round((dr.pow - h.def * 0.7) * 0.45));
+              h.hp = Math.max(1, h.hp - dmg);
+              emitFx("hit", h.x, h.y, `-${dmg}HP`, "#ff4a5a");
               k.emit('dialogue:trigger', { hero: h, trigger: 'dragon_lose', major: true });
             }
             return;
@@ -349,52 +502,54 @@
               h.metRival = true;
               h.rivalDuels++;
               rv.rivalDuels++;
-              emitFx("slash", h.x, h.y, "⚡ライバル戦!", "#c58bff");
+              const strike = computeCombatStrike(h);
               const rvShort = rv.name.split("・")[0];
-              if (h.power * (0.85 + Math.random() * 0.35) >= rv.power) {
-                gainExp(h, 45);
+              if (strike.attack * (0.85 + Math.random() * 0.35) >= rv.power) {
+                gainExp(h, 48);
                 h.bonusPow += 5;
                 h.money += 180;
-                rv.bubble = "💢次は負けん";
-                rv.bubbleTtl = 4;
+                rv.bubble = "💢次は負けん"; rv.bubbleTtl = 4;
                 k.emit('dialogue:trigger', { hero: h, trigger: 'rival_win', major: true, vars: { target: rvShort } });
-                k.emit('news:push', { text: `⚔️【宿命の対決】主役「${h.name}」がライバル「${rv.name}」との一騎打ちに勝利！`, type: 'rival' });
+                k.emit('news:push', { text: `⚔️【宿命の対決】主役「${h.name}」がライバル「${rv.name}」に勝利！`, type: 'rival' });
               } else {
+                h.hp = Math.max(5, h.hp - Math.round(h.maxHp * 0.25));
                 gainExp(h, 30);
                 rv.bonusPow += 5;
-                rv.bubble = "😏俺の勝ちだ";
-                rv.bubbleTtl = 4;
+                rv.bubble = "😏俺の勝ちだ"; rv.bubbleTtl = 4;
                 k.emit('dialogue:trigger', { hero: h, trigger: 'rival_lose', major: true, vars: { target: rvShort } });
-                k.emit('news:push', { text: `🔥【宿命の対決】ライバル「${rv.name}」に惜敗！しかし経験を得た。`, type: 'rival' });
+                k.emit('news:push', { text: `🔥【宿命の対決】ライバル「${rv.name}」に惜敗！`, type: 'rival' });
               }
               return;
             }
           }
         }
 
-        // 3. モンスター戦闘
+        // 3. モンスター戦闘（技・魔法・防御・HPダメージ反映）
         const foe = monsters.find(m => m.alive && Math.hypot(m.x - h.x, m.y - h.y) <= 4);
         if (foe) {
-          emitFx("slash", foe.x, foe.y, "", "#ffffff");
-          if (h.power * (0.8 + Math.random() * 0.45) >= foe.pow) {
+          const strike = computeCombatStrike(h);
+          if (strike.attack * (0.82 + Math.random() * 0.42) >= foe.pow) {
             foe.alive = false;
             foe.respawn = 18;
             h.kills++;
+            h.guildPts += 4 + foe.rank * 6;
             h.money += foe.reward;
+            const takeDmg = Math.max(0, Math.round((foe.pow - h.def) * 0.22));
+            h.hp = Math.max(1, h.hp - takeDmg);
             gainExp(h, 16 + foe.rank * 18);
-            h.bubble = foe.rank === 2 ? `🏆ボス撃破!` : `⚔️+${foe.reward}G`;
+            h.bubble = strike.label ? `${strike.label}! +${foe.reward}G` : `⚔️+${foe.reward}G`;
             h.bubbleTtl = 2;
             h.act = "⚔️勝利";
             emitFx("hit", foe.x, foe.y, `+${foe.reward}G`, "#f4c542");
             if (foe.rank === 2) {
               k.emit('dialogue:trigger', { hero: h, trigger: 'boss', major: true });
             }
-            if (h.isMain) k.emit('sfx:play', { id: 'hit' });
           } else {
-            h.money = Math.max(0, h.money - Math.round(foe.reward * 0.3));
-            h.bubble = "💥撤退";
+            const takeDmg = Math.max(8, Math.round((foe.pow - h.def * 0.6) * 0.4));
+            h.hp = Math.max(1, h.hp - takeDmg);
+            h.bubble = `💥-${takeDmg}HP`;
             h.bubbleTtl = 2;
-            emitFx("hit", h.x, h.y, "MISS", "#ff6b6b");
+            emitFx("hit", h.x, h.y, `-${takeDmg}`, "#ff6b6b");
           }
           return;
         }
@@ -411,22 +566,47 @@
             const nat = DATA.nations.find(n => n.id === h.nationId);
             emitFx("explosion", h.x, h.y, `🏴${nat?.short}制圧!`, nat?.color || "#ff4a5a");
             k.emit('dialogue:trigger', { hero: h, trigger: 'conquer', major: true });
-            if (h.isMain) k.emit('sfx:play', { id: 'war' });
             k.emit('news:push', { text: `🏴【戦功】${h.name}が敵領土を切り取り、${nat?.short}の勢力を拡大！`, type: 'war' });
             return;
           }
         }
 
-        // 5. 拠点イベント
-        const lm = world.landmarks.find(l => Math.hypot(l.x - h.x, l.y - h.y) <= 3);
+        // 5. 拠点イベント（教会・ギルド・隕石跡・火山・町）
+        const lm = world.landmarks.find(l => Math.hypot(l.x - h.x, l.y - h.y) <= 4);
         if (lm) {
-          if (lm.type === "shrine" && Math.random() < 0.4) {
-            h.lifespan += 1;
-            h.bonusPow += 2;
-            h.bubble = "🙏神殿祝福";
-            h.bubbleTtl = 2;
-            emitFx("heal", h.x, h.y, "+寿命1年", "#4cd97b");
+          if (lm.type === "church") {
+            h.hp = h.maxHp;
+            h.mp = h.maxMp;
+            h.faith = Math.min(100, (h.faith || 0) + 6);
+            if (Math.random() < 0.2) h.lifespan += 1;
+            h.act = "⛪祈り";
+            emitFx("heal", h.x, h.y, "⛪全回復＆祈り", "#fff3a8");
+            if (Math.random() < 0.5) k.emit('dialogue:trigger', { hero: h, trigger: 'pray' });
+          } else if (lm.type === "guild") {
+            const reward = 85 + h.lv * 10;
+            h.money += reward;
+            h.guildPts += 14;
+            gainExp(h, 22);
+            calcStats(h);
+            h.act = `📜ギルド${h.guildRank}`;
+            emitFx("gold", h.x, h.y, `📜依頼+${reward}G`, "#f4c542");
+            if (Math.random() < 0.5) k.emit('dialogue:trigger', { hero: h, trigger: 'guild' });
+          } else if (lm.type === "meteor" && !lm.looted) {
+            lm.looted = true;
+            h.act = "☄️星鉄発見";
+            if (!grantRareEquipment(h, "meteor")) {
+              h.money += 800;
+              emitFx("gold", h.x, h.y, "☄️星鉄+800G", "#55d6ff");
+            }
+          } else if (lm.type === "volcano" && Math.random() < 0.35) {
+            h.act = "🌋火山探索";
+            if (!grantRareEquipment(h, "volcano")) {
+              h.bonusPow += 4;
+              emitFx("explosion", h.x, h.y, "🌋炎の鍛錬+4", "#ff6b4a");
+            }
           } else if (lm.type === "town" || lm.type === "capital") {
+            h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.4));
+            h.mp = Math.min(h.maxMp, h.mp + Math.round(h.maxMp * 0.4));
             tryShop(h);
           }
         }
@@ -483,19 +663,18 @@
         if (!m || !m.alive || chapter >= 5) return;
         let cleared = false;
         if (chapter === 1 && (m.lv >= 5 || jobRank(m.jobId) >= 1)) cleared = true;
-        else if (chapter === 2 && (m.metRival || m.kills >= 10)) cleared = true;
+        else if (chapter === 2 && (m.metRival || m.guildPts >= 70 || m.kills >= 10)) cleared = true;
         else if (chapter === 3 && jobRank(m.jobId) >= 2) cleared = true;
-        else if (chapter === 4 && (m.conquests >= 1 || m.dragonKills >= 1 || m.kills >= 28)) cleared = true;
+        else if (chapter === 4 && (m.conquests >= 1 || m.dragonKills >= 1 || m.rareFound >= 1)) cleared = true;
 
         if (cleared) {
           const chData = DATA.chapters[chapter - 1];
           m.money += chData.rewardGold;
           m.bonusPow += chData.rewardPow;
-          calcPower(m);
+          calcStats(m);
           chapter += 1;
           const nextCh = DATA.chapters[chapter - 1];
           emitFx("classup", m.x, m.y, `✨${nextCh.title}`, "#ffd400");
-          k.emit('sfx:play', { id: 'chapter' });
           k.emit('news:push', { text: `📖【章達成】${chData.title}クリア！報奨+${chData.rewardGold}G → ${nextCh.title}へ！`, type: 'major' });
         }
       }
@@ -503,6 +682,38 @@
       function getSnapshot() {
         return { year, month, chapter, heroes, focusIdx, npcs, monsters, dragons, legacy };
       }
+
+      // 神の法則からの自律イベント受信
+      k.on('sim:divineBlessing', ({ slot }) => {
+        const h = heroes[slot];
+        if (!h || !h.alive) return;
+        h.hp = h.maxHp;
+        h.mp = h.maxMp;
+        h.lifespan += 2;
+        h.bonusPow += 4;
+        calcStats(h);
+        emitFx("heal", h.x, h.y, "☀️神の恩寵", "#fff3a8");
+        k.emit('dialogue:trigger', { hero: h, trigger: 'god', major: h.isMain });
+      });
+
+      k.on('sim:volcanoErupted', ({ x, y }) => {
+        // 火山周辺の魔物が上位化
+        for (const m of monsters) {
+          if (Math.hypot(m.x - x, m.y - y) < 40 && m.rank < 2) {
+            m.rank = Math.min(2, m.rank + 1);
+            m.alive = true;
+          }
+        }
+      });
+
+      k.on('sim:monsterSurge', () => {
+        for (const m of monsters) {
+          if (!m.alive) { m.alive = true; m.respawn = 0; }
+        }
+        for (const d of dragons) {
+          if (!d.alive && Math.random() < 0.5) { d.alive = true; d.respawn = 0; }
+        }
+      });
 
       k.on('world:ready', w => {
         world = w;
@@ -522,6 +733,7 @@
         if (!main || !main.alive) return;
         main.order = orderId;
         main.tx = null; main.ty = null;
+        main.blockedDirs = [];
         const od = DATA.orders.find(o => o.id === orderId);
         main.bubble = od ? od.name.split(" ")[0] : "🧭";
         main.bubbleTtl = 3;
@@ -533,10 +745,11 @@
         const main = heroes[0];
         if (!main || !main.alive || !world) return;
         if (!world.isWalkable(x, y)) {
-          k.emit('ui:toast', { message: "海や険しい山へは直接歩けません" });
+          k.emit('ui:toast', { message: "海や険しい山へは歩けません" });
           return;
         }
         main.tx = x; main.ty = y;
+        main.blockedDirs = [];
         main.stayMonths = 0;
         main.act = "📍旅立ち";
         main.bubble = "📍出発!";
@@ -550,105 +763,37 @@
         if (m) {
           const earnedSoul = 1 + jobRank(m.jobId) + m.dragonKills * 2 + (chapter >= 5 ? 2 : 0);
           legacy.hallOfFame.unshift({
-            gen: legacy.generation,
-            name: m.name,
-            job: jobName(m.jobId),
-            rank: jobRank(m.jobId),
-            age: m.age,
-            power: m.power,
-            kills: m.kills,
-            dragons: m.dragonKills
+            gen: legacy.generation, name: m.name, job: jobName(m.jobId),
+            rank: jobRank(m.jobId), age: m.age, power: m.power, kills: m.kills, dragons: m.dragonKills
           });
           if (legacy.hallOfFame.length > 15) legacy.hallOfFame.pop();
           legacy.generation += 1;
           legacy.soulLevel += earnedSoul;
-          if (m.weapon && (!legacy.heirloom || m.weapon.pow > legacy.heirloom.pow)) {
-            legacy.heirloom = { ...m.weapon };
-          }
+          if (m.weapon && (!legacy.heirloom || m.weapon.pow > legacy.heirloom.pow)) legacy.heirloom = { ...m.weapon };
+          if (m.armor && (!legacy.heirloomArmor || m.armor.def > legacy.heirloomArmor.def)) legacy.heirloomArmor = { ...m.armor };
         }
         startNewLife(false);
         k.emit('save:request', { silent: true });
-      });
-
-      k.on('sim:miracle', ({ miracleId }) => {
-        const m = heroes[0];
-        if (!m || !world) return;
-        k.emit('sfx:play', { id: 'god' });
-
-        if (miracleId === "thunder") {
-          m.bonusPow += 15;
-          gainExp(m, 65);
-          calcPower(m);
-          emitFx("thunder", m.x, m.y, "⚡戦力+15!", "#ffe066");
-          k.emit('news:push', { text: `⚡【神の落雷】主役「${m.name}」に天啓が降り注いだ！`, type: 'god' });
-        } else if (miracleId === "gift") {
-          m.weapon = { id: "divine", name: "神造の聖剣", icon: "✨🗡️", pow: 85 };
-          calcPower(m);
-          emitFx("classup", m.x, m.y, "✨神器降臨!", "#ffd400");
-          k.emit('news:push', { text: `🗡️【神器降臨】神が主役「${m.name}」へ神造の聖剣を授けた！`, type: 'god' });
-        } else if (miracleId === "gold") {
-          m.money += 700;
-          emitFx("gold", m.x, m.y, "💰+700G!", "#f4c542");
-          k.emit('news:push', { text: `💰【金貨の雨】主役の頭上に祝福の金貨(+700G)が降り注いだ！`, type: 'god' });
-        } else if (miracleId === "youth") {
-          m.lifespan += 15;
-          emitFx("heal", m.x, m.y, "💚寿命+15年!", "#4cd97b");
-          k.emit('news:push', { text: `💚【若返りの泉】神の癒やしにより主役の寿命が15年延びた！`, type: 'god' });
-        } else if (miracleId === "war") {
-          const other = pick(DATA.nations.filter(n => n.id !== m.nationId));
-          k.emit('world:setRelation', { a: m.nationId || 1, b: other.id, state: "war" });
-          emitFx("explosion", m.x, m.y, "🔥戦争勃発!", "#ff4a5a");
-          k.emit('news:push', { text: `🔥【戦火の種】神の悪戯により大陸に新たな大戦が勃発！`, type: 'war' });
-        } else if (miracleId === "peace") {
-          k.emit('world:peaceAll');
-          emitFx("heal", m.x, m.y, "🕊️世界平和", "#55d6ff");
-          k.emit('news:push', { text: `🕊️【停戦の鐘】世界の戦争がすべて鎮まった。`, type: 'god' });
-        } else if (miracleId === "dragon") {
-          const p = world.findNearestLand(m.x + randInt(-6, 6), m.y + randInt(-6, 6), 20);
-          dragons[0] = { id: "dr_1", name: "紅蓮の古龍", rank: 1, pow: 145, reward: 1600, x: p.x, y: p.y, rx: p.x, ry: p.y, alive: true, respawn: 0 };
-          emitFx("explosion", p.x, p.y, "🐉古龍降臨!", "#ff4a5a");
-          k.emit('news:push', { text: `🐉【古龍降臨】主役の近くに紅蓮の古龍が舞い降りた！`, type: 'war' });
-        }
-        k.emit('dialogue:trigger', { hero: m, trigger: 'god', major: true });
-        k.emit('sim:updated', getSnapshot());
       });
 
       k.on('kernel:tick', () => {
         if (!world || !heroes.length) return;
 
         month += 1;
-        if (month >= 12) {
-          month = 0;
-          year += 1;
-        }
+        if (month >= 12) { month = 0; year += 1; }
 
+        // モンスター＆NPCも壁記憶回避で移動
         for (const m of monsters) {
-          if (!m.alive) {
-            if (--m.respawn <= 0) m.alive = true;
-            continue;
-          }
-          if (Math.random() < 0.35) {
-            const d = (Math.random() * 4) | 0;
-            const nx = m.x + (d === 0 ? 1 : d === 1 ? -1 : 0);
-            const ny = m.y + (d === 2 ? 1 : d === 3 ? -1 : 0);
-            if (world.isWalkable(nx, ny)) { m.x = nx; m.y = ny; }
-          }
+          if (!m.alive) { if (--m.respawn <= 0) m.alive = true; continue; }
+          if (Math.random() < 0.35) stepMoveSmart(m, null, null);
         }
         for (const dr of dragons) {
-          if (!dr.alive) {
-            if (--dr.respawn <= 0) dr.alive = true;
-            continue;
-          }
+          if (!dr.alive) { if (--dr.respawn <= 0) dr.alive = true; continue; }
           dr.x = clamp(dr.x + randInt(-2, 2), 20, world.W - 20);
           dr.y = clamp(dr.y + randInt(-2, 2), 20, world.H - 20);
         }
         for (const n of npcs) {
-          if (Math.random() < 0.35) {
-            const d = (Math.random() * 4) | 0;
-            const nx = n.x + (d === 0 ? 1 : d === 1 ? -1 : 0);
-            const ny = n.y + (d === 2 ? 1 : d === 3 ? -1 : 0);
-            if (world.isWalkable(nx, ny)) { n.x = nx; n.y = ny; }
-          }
+          if (Math.random() < 0.35) stepMoveSmart(n, null, null);
         }
 
         for (const h of heroes) {
@@ -664,7 +809,7 @@
 
             if (h.isMain && h.age === Math.floor(h.lifespan * 0.85)) {
               k.emit('dialogue:trigger', { hero: h, trigger: 'old', major: true });
-              k.emit('news:push', { text: `🌅【老境】主役「${h.name}」は${h.age}歳を迎えた。伝説を次世代へ託す時が近づいている…`, type: 'major' });
+              k.emit('news:push', { text: `🌅【老境】主役「${h.name}」は${h.age}歳を迎えた。`, type: 'major' });
             }
 
             if (h.age >= h.lifespan) {
@@ -672,7 +817,6 @@
               h.act = "💀永眠";
               if (h.isMain) {
                 k.emit('dialogue:trigger', { hero: h, trigger: 'death', major: true });
-                k.emit('sfx:play', { id: 'death' });
                 k.emit('sim:mainDied', { hero: h, legacy, chapter });
               } else {
                 k.emit('news:push', { text: `🕯️ライバル「${h.name}」が${h.age}歳で永眠。新たな好敵手が台頭した！`, type: 'rival' });
@@ -684,7 +828,7 @@
 
           moveHero(h);
           resolveEncounters(h);
-          calcPower(h);
+          calcStats(h);
         }
 
         stepWorldPolitics();
@@ -706,6 +850,13 @@
           month = data.sim.month || 0;
           chapter = data.sim.chapter || 1;
           heroes = data.sim.heroes;
+          heroes.forEach(h => {
+            if (!Array.isArray(h.skills)) h.skills = [];
+            if (!Array.isArray(h.spells)) h.spells = [];
+            if (!Array.isArray(h.blockedDirs)) h.blockedDirs = [];
+            syncJobAbilities(h);
+            calcStats(h);
+          });
           focusIdx = clamp(data.sim.focusIdx || 0, 0, 3);
           legacy = data.sim.legacy || legacy;
           if (world) spawnWorldEntities();
@@ -715,7 +866,7 @@
       });
 
       k.on('sim:hardReset', () => {
-        legacy = { generation: 1, soulLevel: 0, heirloom: null, hallOfFame: [] };
+        legacy = { generation: 1, soulLevel: 0, heirloom: null, heirloomArmor: null, hallOfFame: [] };
         heroes = [];
         k.emit('world:generate', {});
       });
