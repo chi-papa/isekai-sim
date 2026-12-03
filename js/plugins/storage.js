@@ -3,8 +3,16 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_chronicle_512_v2';
-      try { localStorage.removeItem('isekai_chronicle_512_v1'); } catch (e) {}
+      const KEY = 'isekai_chronicle_512_v3';
+      try {
+        localStorage.removeItem('isekai_chronicle_512_v1');
+        localStorage.removeItem('isekai_chronicle_512_v2');
+      } catch (e) {}
+
+      k.on('storage:check', req => {
+        try { req.hasSave = Boolean(localStorage.getItem(KEY)); }
+        catch (e) { req.hasSave = false; }
+      });
 
       k.on('save:request', (opts = {}) => {
         const payload = { data: {} };
@@ -33,7 +41,8 @@
       k.on('save:clearAll', () => {
         localStorage.removeItem(KEY);
         k.emit('sim:hardReset');
-        k.emit('ui:toast', { message: '継承データごと初期化しました' });
+        k.emit('opening:showTitle', { hasSave: false });
+        k.emit('ui:toast', { message: 'データを完全に初期化しました' });
       });
     }
   });
