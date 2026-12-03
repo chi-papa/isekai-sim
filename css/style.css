@@ -1,6 +1,6 @@
 :root {
   --bg: #0b0b14;
-  --glass: rgba(16, 15, 28, 0.84);
+  --glass: rgba(16, 15, 28, 0.86);
   --glass-strong: rgba(18, 16, 32, 0.96);
   --bd: rgba(255, 255, 255, 0.16);
   --tx: #f0eef9;
@@ -10,6 +10,11 @@
   --god: #55d6ff;
   --danger: #ff4a5a;
   --good: #4cd97b;
+  --r-n: #b0b6c6;
+  --r-r: #55d6ff;
+  --r-sr: #c58bff;
+  --r-ur: #ffd400;
+  --r-myth: #ff6b81;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -57,7 +62,6 @@ button:active { transform: scale(0.95); }
 button:disabled { opacity: 0.42; cursor: not-allowed; }
 button.primary { background: linear-gradient(135deg, #6c5ce7, #4834d4); border-color: #9e91ff; }
 button.gold { background: linear-gradient(135deg, #f4c542, #d49617); border-color: #ffe891; color: #1a1204; }
-button.god-btn { background: linear-gradient(135deg, #2185c5, #14548a); border-color: #7de2ff; }
 button.danger { background: linear-gradient(135deg, #d63031, #a31c24); border-color: #ff7675; }
 button.active { background: var(--accent); border-color: #bcb2ff; }
 
@@ -205,7 +209,7 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
 .speech-box {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 178px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 186px);
   transform: translate(-50%, 10px);
   width: min(360px, calc(100vw - 24px));
   display: flex;
@@ -242,7 +246,7 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
   position: fixed;
   left: 8px;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 58px);
-  width: min(230px, calc(100vw - 134px));
+  width: min(236px, calc(100vw - 134px));
   padding: 7px 9px;
   border-radius: 10px;
   background: var(--glass);
@@ -296,17 +300,32 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
 .rank-pill.r2 { background: #9a2fe0; color: #fff; }
 .rank-pill.r3 { background: #d4af37; color: #161004; }
 
+.fc-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 4px;
+}
+.mini-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.mini-bar.hp div { height: 100%; background: #4cd97b; transition: width 0.25s; }
+.mini-bar.mp div { height: 100%; background: #55d6ff; transition: width 0.25s; }
+
 .fc-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
 }
 .fc-life-bar {
-  height: 4px;
-  margin-top: 5px;
+  height: 3px;
+  margin-top: 4px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
@@ -347,7 +366,7 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
   border-radius: 6px;
 }
 
-/* 下部操作バー */
+/* 下部操作バー（6ボタン構成） */
 .bottom-bar {
   position: fixed;
   left: 0;
@@ -357,13 +376,13 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
   background: var(--glass-strong);
   border-top: 1px solid var(--bd);
   display: grid;
-  grid-template-columns: 1fr 1fr auto auto auto auto auto;
-  gap: 4px;
+  grid-template-columns: 1fr 1fr auto auto auto auto;
+  gap: 5px;
   max-width: 680px;
   margin: 0 auto;
   z-index: 25;
 }
-.bottom-bar button { padding: 9px 6px; font-size: 11.5px; }
+.bottom-bar button { padding: 9px 7px; font-size: 11.5px; }
 
 /* ドロワー共通 */
 .drawer {
@@ -374,7 +393,7 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
   bottom: calc(env(safe-area-inset-bottom, 0px) + 52px);
   width: 100%;
   max-width: 680px;
-  max-height: 64dvh;
+  max-height: 68dvh;
   background: var(--glass-strong);
   border-top: 2px solid var(--accent);
   border-radius: 14px 14px 0 0;
@@ -411,8 +430,6 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
   color: var(--sub);
 }
 .choice-btn.active small { color: #eae5ff; }
-.miracle-btn { background: rgba(40, 95, 140, 0.35); border-color: rgba(85, 214, 255, 0.45); }
-.miracle-btn .cost { float: right; color: var(--god); }
 
 .drawer-body { display: flex; flex-direction: column; gap: 7px; font-size: 11.5px; }
 
@@ -436,6 +453,56 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
   background: rgba(0, 0, 0, 0.4);
   border-radius: 8px;
   border: 1px solid var(--bd);
+}
+
+/* ステータス詳細用ゲージ＆バッジ */
+.gauge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  margin-top: 3px;
+}
+.gauge-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.gauge-fill.hp { height: 100%; background: #4cd97b; }
+.gauge-fill.mp { height: 100%; background: #55d6ff; }
+.gauge-fill.life { height: 100%; background: linear-gradient(90deg, #4cd97b, #f4c542, #ff4a5a); }
+
+.rare-N { color: var(--r-n); }
+.rare-R { color: var(--r-r); }
+.rare-SR { color: var(--r-sr); }
+.rare-UR { color: var(--r-ur); }
+.rare-MYTH { color: var(--r-myth); text-shadow: 0 0 6px rgba(255, 107, 129, 0.6); }
+
+.pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.skill-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(244, 197, 66, 0.15);
+  border: 1px solid rgba(244, 197, 66, 0.45);
+  color: #ffe891;
+}
+.magic-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(85, 214, 255, 0.15);
+  border: 1px solid rgba(85, 214, 255, 0.45);
+  color: #bdf0ff;
 }
 
 .seed-box { display: flex; flex-direction: column; gap: 8px; }
