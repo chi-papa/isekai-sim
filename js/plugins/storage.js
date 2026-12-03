@@ -3,14 +3,7 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_sandbox_save_v6';
-
-      try {
-        ['v1', 'v2', 'v3', 'v4', 'v5'].forEach(v => {
-          localStorage.removeItem(`isekai_sim_save_${v}`);
-          localStorage.removeItem(`isekai_sandbox_save_${v}`);
-        });
-      } catch (e) {}
+      const KEY = 'isekai_chronicle_512_v1';
 
       k.on('save:request', (opts = {}) => {
         const payload = { data: {} };
@@ -25,16 +18,10 @@
 
       k.on('load:request', () => {
         const raw = localStorage.getItem(KEY);
-        if (!raw) {
-          k.emit('load:empty');
-          return;
-        }
+        if (!raw) { k.emit('load:empty'); return; }
         try {
           const data = JSON.parse(raw);
-          if (!data.world || !data.roster || data.world.cells?.length !== 280) {
-            k.emit('load:empty');
-            return;
-          }
+          if (!data.world || !data.sim) { k.emit('load:empty'); return; }
           k.emit('save:restore', { data });
           k.emit('load:completed');
         } catch (e) {
@@ -42,10 +29,10 @@
         }
       });
 
-      k.on('save:clear', () => {
+      k.on('save:clearAll', () => {
         localStorage.removeItem(KEY);
-        k.emit('world:generate');
-        k.emit('ui:toast', { message: '新しい異世界を創造しました！' });
+        k.emit('sim:hardReset');
+        k.emit('ui:toast', { message: '継承データごと初期化しました' });
       });
     }
   });
