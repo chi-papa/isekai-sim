@@ -1,7 +1,6 @@
 (() => {
   'use strict';
 
-  // ランク別カラーパレット（0:見習い / 1:基本 / 2:上級 / 3:王）
   const PAL = {
     0: { k: "#3a3a52", s: "#f6d9bd", w: "#f4f6fa", g: "#b4bcc9", r: "#e08a8a", b: "#7f9fe0", p: "#b08fd6", y: "#f5dc83", n: "#a8815f", e: "#86c093", d: "#5a4d72", c: "#9fe5ff" },
     1: { k: "#1b1b2f", s: "#f1c8a0", w: "#e8edf4", g: "#8c97aa", r: "#c23b3b", b: "#2f62c4", p: "#7b3fb5", y: "#f0c431", n: "#7a4a2a", e: "#3c8c4c", d: "#2c2040", c: "#55d6ff" },
@@ -18,7 +17,6 @@
     { name: "ボス", palette: 3, map: ROT2, mult: 3.1 }
   ];
 
-  // 職業17種（8×8）
   const JOBS = {
     knight:       { id: "knight",       name: "騎士",         rank: 1, rows: ["...rr...","..gggg..","..gkkg..","..gggg..",".gwwwwg.",".gwbbwg.","..gwwg..","..kggk.."] },
     warrior:      { id: "warrior",      name: "戦士",         rank: 1, rows: ["..nnnn..","..ssss.w","..kssk.w",".rrrrrrw","srrnnrsy",".rrrrrr.","..nnnn..","..nn.nn."] },
@@ -39,7 +37,6 @@
     bishop:       { id: "bishop",       name: "神官",         rank: 2, rows: ["...yy..y","..yyyy.n","..kssk.n",".wwwwwwn",".wyyyywn",".wwyywwn",".wwwwww.","..wwww.."] }
   };
 
-  // モンスター11種（8×8）
   const MONSTERS = [
     { id: "slime",    name: "スライム",   basePow: 12, reward: 35,  rows: ["........","........","..eeee..",".ewweee.",".ekeeke.","eeeeeeee","eeeeeeee",".dddddd."] },
     { id: "goblin",   name: "ゴブリン",   basePow: 20, reward: 55,  rows: ["........","..eeee..","eeeeeeee",".ereere.","..ewwe.g",".nnnnnng","..nnnn.n","..ee.ee."] },
@@ -54,7 +51,6 @@
     { id: "mimic",    name: "ミミック",   basePow: 78, reward: 320, rows: ["........",".nnnnnn.","nynnnnyn","nwkwkwkn","nkrrrrkn","nnnyynnn","nnnnnnnn",".nn..nn."] }
   ];
 
-  // ドラゴン（16×16）
   const DRAGON_ROWS = [
     ".....y....y.....","....yy....yy....","....krrrrrrk....","...krrrrrrrrk...",
     "n..krryrryrrk..n","nn.krrrrrrrrk.nn","nnkkrrwrrwrrkknn","nnnkkrrrrrrkknnn",
@@ -62,17 +58,19 @@
     "....krryyrrk....","...krrrrrrrrk...","...kr..rr..rk...","..kyy..rr..yyk.."
   ];
 
-  // 拠点アイコン（8×8ドット絵で512×512世界と統一感）
+  // 拠点アイコン（教会・ギルド・火山・隕石跡を含む9種）
   const LANDMARKS = {
     capital: ["..y..y..","k.g..g.k","kggggggk","kgwggwgk","kggggggk","kggkkggk","kggkkggk","kkkkkkkk"],
     town:    ["..r..b..",".rrrbbb.","krrkbbbk","kwwkwwwk","kwnkwkwk","kwwkwwwk","kkkkkkkk","........"],
     village: ["........","..nnnn..",".nnnnnn.",".kwwwwk.",".kwkkwk.",".kwwwwk.",".kkkkkk.",".eeeeee."],
+    guild:   ["..bbbb..",".bbbbbb.","kbbwwbbk","knnyynnk","knybbnyk","knnyynnk","kggkkggk","kkkkkkkk"],
+    church:  ["...yy...","..yyyy..","...yy...",".kwwwwk.","kwwccwwk","kwwwwwwk","kwwkkwwk","kkkkkkkk"],
     dungeon: ["..kkkk..",".kggggk.","kggkkggk","kgkkkkgg","kgkkkkgg","kgkkkkgg","kggkkggk","kkkkkkkk"],
-    shrine:  ["..yyyy..",".yyyyyy.","..kcck..",".kwwwwk.",".kwccwk.",".kwwwwk.","kggggggk","kkkkkkkk"],
-    bandit:  ["..k..k..",".krrrrk.",".krwwrk.","..krrk..",".nnnnnn.","nnynnnyn","nnnnnnnn","........"]
+    bandit:  ["..k..k..",".krrrrk.",".krwwrk.","..krrk..",".nnnnnn.","nnynnnyn","nnnnnnnn","........"],
+    volcano: ["..r..y..",".yrrrrr.",".krryrk.","kddrrddk","kddddddk","kddrrddk","kddddddk","kkkkkkkk"],
+    meteor:  ["..c..p..",".pccccp.","kpcwwcpk","kpcwwcpk","kppccppk",".kddddk.","..kkkk..","........"]
   };
 
-  // 目印カラー
   const MK = {
     ally: "#55d6ff",
     rival: "#f4c542",
@@ -82,7 +80,6 @@
     sel: "#ffffff"
   };
 
-  // スプライトキャッシュ生成
   const CACHE = new Map();
 
   function buildRawCanvas(rows, pal, map) {
@@ -103,7 +100,6 @@
     return cv;
   }
 
-  // 12×12 マーカー付きスプライト生成（リング・赤い▼点滅・選択白枠）
   function getMarkedSprite(key, rows, pal, map, opts = {}) {
     const cacheKey = `${key}|${opts.ring || ""}|${opts.arrow ? 1 : 0}|${opts.sel ? 1 : 0}`;
     if (CACHE.has(cacheKey)) return CACHE.get(cacheKey);
@@ -167,13 +163,6 @@
     DRAGON_CANVAS,
     LANDMARK_CANVAS,
     getJobSprite,
-    getMonsterSprite,
-    getRawJobCanvas(jobId, rankOverride) {
-      const j = JOBS[jobId] || JOBS.warrior_app;
-      const r = rankOverride !== undefined ? rankOverride : j.rank;
-      const key = `raw:${j.id}:${r}`;
-      if (!CACHE.has(key)) CACHE.set(key, buildRawCanvas(j.rows, PAL[r] || PAL[1], null));
-      return CACHE.get(key);
-    }
+    getMonsterSprite
   };
 })();
