@@ -38,10 +38,10 @@
   <!-- 1行イベントティッカー -->
   <div class="ticker" id="btn-log">
     <span class="ticker-dot"></span>
-    <span class="ticker-txt" id="ui-ticker">新たな異世界が創造されました…</span>
+    <span class="ticker-txt" id="ui-ticker">神の法則のもと、新たな異世界が創造されました…</span>
   </div>
 
-  <!-- RPG風イベントセリフ枠（重要イベント時のみ3秒表示） -->
+  <!-- RPG風イベントセリフ枠 -->
   <div class="speech-box" id="ui-speech">
     <canvas id="ui-speech-cv" width="12" height="12"></canvas>
     <div class="speech-body">
@@ -50,7 +50,7 @@
     </div>
   </div>
 
-  <!-- 左下：観察中キャラのコンパクトカード -->
+  <!-- 左下：観察中キャラのコンパクトカード（タップで詳細ステータス） -->
   <section class="focus-card" id="ui-focus-card">
     <div class="fc-head">
       <span class="role-pill" id="ui-role-pill">★主役</span>
@@ -62,11 +62,15 @@
       <span id="ui-rank-tag" class="rank-pill r0">見習い</span>
       <span id="ui-nation">無所属</span>
     </div>
+    <div class="fc-bars">
+      <div class="mini-bar hp"><div id="ui-hp-fill"></div></div>
+      <div class="mini-bar mp"><div id="ui-mp-fill"></div></div>
+    </div>
     <div class="fc-stats">
       <span id="ui-lv">Lv.1</span>
       <span id="ui-pow">⚔️12</span>
-      <span id="ui-gold">💰120G</span>
-      <span id="ui-act">✨誕生</span>
+      <span id="ui-def">🛡️5</span>
+      <span id="ui-gold">💰150G</span>
     </div>
     <div class="fc-life-bar"><div class="fc-life-fill" id="ui-life-fill"></div></div>
   </section>
@@ -78,11 +82,10 @@
     <button id="btn-recenter" class="recenter-btn" title="観察キャラへ追従復帰">🎯</button>
   </div>
 
-  <!-- 下部操作バー -->
+  <!-- 下部操作バー（神介入ボタンを廃止しシンプルに） -->
   <footer class="bottom-bar">
     <button id="btn-order" class="primary">🧭指示</button>
-    <button id="btn-god" class="god-btn">⚡神 <b id="ui-faith">50</b></button>
-    <button id="btn-status">📋詳細</button>
+    <button id="btn-status" class="gold">📋ステータス</button>
     <button id="btn-toggle">⏸</button>
     <button class="spd-btn active" data-spd="1">1x</button>
     <button class="spd-btn" data-spd="2">2x</button>
@@ -95,21 +98,13 @@
       <span>🧭 主役への指示（行動方針）</span>
       <button class="close-btn" data-close>✕</button>
     </div>
-    <div class="drawer-note">※マップの陸地をタップすると、その場所へ直接旅立たせることもできます</div>
+    <div class="drawer-note">※マップの陸地をタップすると、その場所へ直接向かわせることもできます</div>
     <div class="grid-2" id="ui-order-list"></div>
-  </section>
-
-  <section class="drawer" id="drawer-god">
-    <div class="drawer-head">
-      <span>⚡ 神の介入（神力: <b id="ui-faith-drawer">50</b>/100）</span>
-      <button class="close-btn" data-close>✕</button>
-    </div>
-    <div class="grid-2" id="ui-miracle-list"></div>
   </section>
 
   <section class="drawer" id="drawer-status">
     <div class="drawer-head">
-      <span>📋 キャラクター詳細・転職・装備</span>
+      <span>📋 キャラクター詳細ステータス</span>
       <button class="close-btn" data-close>✕</button>
     </div>
     <div id="ui-status-body" class="drawer-body"></div>
@@ -117,7 +112,7 @@
 
   <section class="drawer" id="drawer-power">
     <div class="drawer-head">
-      <span>⚔️ 大陸勢力図・国家戦争・ライバル勢力</span>
+      <span>⚔️ 大陸勢力図・国家戦争・神の法則</span>
       <button class="close-btn" data-close>✕</button>
     </div>
     <div id="ui-power-body" class="drawer-body"></div>
@@ -153,7 +148,7 @@
 
   <section class="drawer" id="drawer-log">
     <div class="drawer-head">
-      <span>📜 世界年表</span>
+      <span>📜 世界年表・神の法則の記録</span>
       <button class="close-btn" data-close>✕</button>
     </div>
     <div id="ui-log-list" class="log-scroll"></div>
