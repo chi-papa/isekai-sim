@@ -53,24 +53,19 @@
         hideTimer = setTimeout(() => box.classList.remove('show'), 3200);
       }
 
-      // 既存セーブのキャラにも自動で性格を付与
       k.on('sim:updated', s => {
         focusIdx = s.focusIdx;
         for (const h of s.heroes) ensurePersonality(h);
       });
 
-      // セリフ発火イベント
-      // payload: { hero, trigger, major?: boolean, vars?: object }
       k.on('dialogue:trigger', ({ hero, trigger, major = false, vars = {} }) => {
         if (!hero) return;
         const line = pickLine(hero, trigger, vars);
         if (!line) return;
 
-        // 頭上吹き出しにセット
         hero.bubble = line;
         hero.bubbleTtl = major ? 4 : 2;
 
-        // 重要イベントかつ主役または現在カメラで観察中のキャラならRPGセリフ枠を表示
         if (major && (hero.isMain || hero.slot === focusIdx)) {
           showSpeechBox(hero, line);
         }
