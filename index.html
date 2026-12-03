@@ -11,7 +11,7 @@
   <!-- フルスクリーン 512×512 Canvas -->
   <canvas id="v"></canvas>
 
-  <!-- 上部HUD：タイトル・年月・シード・勢力バー・メイン＋ライバル3タブ -->
+  <!-- 上部HUD -->
   <header class="top-hud">
     <div class="top-row">
       <div class="title-group">
@@ -41,7 +41,16 @@
     <span class="ticker-txt" id="ui-ticker">新たな異世界が創造されました…</span>
   </div>
 
-  <!-- 左下：観察中キャラのコンパクトカード（タップで詳細ステータス） -->
+  <!-- RPG風イベントセリフ枠（重要イベント時のみ3秒表示） -->
+  <div class="speech-box" id="ui-speech">
+    <canvas id="ui-speech-cv" width="12" height="12"></canvas>
+    <div class="speech-body">
+      <div class="speech-name" id="ui-speech-name"></div>
+      <div class="speech-text" id="ui-speech-text"></div>
+    </div>
+  </div>
+
+  <!-- 左下：観察中キャラのコンパクトカード -->
   <section class="focus-card" id="ui-focus-card">
     <div class="fc-head">
       <span class="role-pill" id="ui-role-pill">★主役</span>
@@ -62,7 +71,7 @@
     <div class="fc-life-bar"><div class="fc-life-fill" id="ui-life-fill"></div></div>
   </section>
 
-  <!-- 右下：128×128 ミニマップ（領土＋キャラ＋古龍＋赤枠ビューポート） -->
+  <!-- 右下：128×128 ミニマップ -->
   <div id="mw" title="タップでカメラ移動">
     <canvas id="mm" width="128" height="128"></canvas>
     <div id="vr"></div>
@@ -169,6 +178,7 @@
 <!-- プラグイン群 -->
 <script src="js/plugins/world.js"></script>
 <script src="js/plugins/sim.js"></script>
+<script src="js/plugins/dialogue.js"></script>
 <script src="js/plugins/god.js"></script>
 <script src="js/plugins/renderer.js"></script>
 <script src="js/plugins/storage.js"></script>
