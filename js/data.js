@@ -17,11 +17,107 @@
       { id: 5, key: "arcana",   name: "魔導帝国アルカ", short: "アルカ",     color: "#a855f7", religion: "🔮星辰教会" }
     ],
 
+    /* =========================================================
+       拡張しやすい標準フォーマット（mods でゲーム影響を簡単調整）
+       mods: { pow, def, hp, mp, gold, exp, lifeAdd, luck }
+    ========================================================= */
+    genders: [
+      { id: "male",    name: "男性",       icon: "♂", mods: { pow: 1.04, hp: 1.04 } },
+      { id: "female",  name: "女性",       icon: "♀", mods: { mp: 1.06, luck: 4 } },
+      { id: "neutral", name: "ニュートラル", icon: "✦", mods: { exp: 1.06, gold: 1.05 } }
+    ],
+
     races: [
-      { id: "human", name: "人間",     lifespan: [72, 88],   powMod: 1.0,  defMod: 1.0,  goldMod: 1.1 },
-      { id: "elf",   name: "エルフ",   lifespan: [115, 148], powMod: 1.08, defMod: 0.95, goldMod: 1.0 },
-      { id: "beast", name: "獣人",     lifespan: [64, 78],   powMod: 1.18, defMod: 1.05, goldMod: 0.98 },
-      { id: "dwarf", name: "ドワーフ", lifespan: [85, 108],  powMod: 1.14, defMod: 1.18, goldMod: 1.12 }
+      { id: "human", name: "人間",     lifespan: [72, 88],   mods: { exp: 1.08, gold: 1.10 } },
+      { id: "elf",   name: "エルフ",   lifespan: [115, 148], mods: { mp: 1.25, pow: 1.06, def: 0.95 } },
+      { id: "beast", name: "獣人",     lifespan: [64, 78],   mods: { pow: 1.18, hp: 1.10, def: 1.05 } },
+      { id: "dwarf", name: "ドワーフ", lifespan: [85, 108],  mods: { def: 1.22, hp: 1.15, gold: 1.12 } }
+    ],
+
+    roles: [
+      { id: "vanguard", name: "前衛（剣士系）", jobId: "warrior_app", desc: "高いHPと物理技で前線を張る", mods: { pow: 1.10, hp: 1.12 } },
+      { id: "rogue",    name: "遊撃（盗賊系）", jobId: "thief_app",   desc: "金運・幸運が高く宝箱やレアに強い", mods: { gold: 1.20, luck: 10 } },
+      { id: "mystic",   name: "術師（聖職・魔導）", jobId: "priest_app", desc: "回復魔法と攻撃魔法を使いこなす", mods: { mp: 1.30, def: 1.05 } }
+    ],
+
+    personalities: [
+      { id: "hot",   name: "熱血",     mods: { pow: 1.08, exp: 1.05 }, compat: { hot: 5, cool: 10, chill: 18, bold: -12 } },
+      { id: "cool",  name: "クール",   mods: { def: 1.08, mp: 1.06 },  compat: { hot: 10, cool: 8, chill: 14, bold: 4 } },
+      { id: "chill", name: "のんびり", mods: { lifeAdd: 6, gold: 1.05 }, compat: { hot: 18, cool: 14, chill: 15, bold: 6 } },
+      { id: "bold",  name: "野心家",   mods: { pow: 1.10, gold: 1.12 }, compat: { hot: -12, cool: 4, chill: 6, bold: -16 } }
+    ],
+
+    personalityNames: { hot: "熱血", cool: "クール", chill: "のんびり", bold: "野心家" },
+
+    cheats: [
+      { id: "weed",    name: "雑草と会話",       rarity: "N",  desc: "草の愚痴を聞き、薬草や抜け道に気づく。", mods: { pow: 1.04, gold: 1.06, lifeAdd: 2, luck: 5 } },
+      { id: "tea",     name: "常時適温のお茶",   rarity: "N",  desc: "いつでも美味しいお茶で心身が癒える。", mods: { hp: 1.08, mp: 1.08, lifeAdd: 6 } },
+      { id: "sense",   name: "宝の匂いがわかる", rarity: "R",  desc: "迷宮の宝箱やレア装備の気配を察知する。", mods: { gold: 1.30, luck: 18, pow: 1.08 } },
+      { id: "stomach", name: "無限の胃袋",       rarity: "R",  desc: "何でも消化して強靭な肉体を作る。", mods: { hp: 1.25, def: 1.15, pow: 1.15, lifeAdd: 8 } },
+      { id: "sword",   name: "剣聖の直感",       rarity: "SR", desc: "刃の軌道を見切り会心の一撃を放つ。", mods: { pow: 1.42, exp: 1.15, lifeAdd: 4 } },
+      { id: "mana",    name: "魔力暴走体質",     rarity: "SR", desc: "規格外の魔力を秘めるが寿命を削る。", mods: { pow: 1.48, mp: 1.50, lifeAdd: -4 } },
+      { id: "gold",    name: "黄金の商才",       rarity: "SR", desc: "あらゆる商談と報酬が跳ね上がる。", mods: { gold: 1.65, luck: 15, pow: 1.12 } },
+      { id: "godfav",  name: "星辰の導き",       rarity: "UR", desc: "星の巡りに愛され全能力が飛躍する。", mods: { pow: 1.65, def: 1.25, exp: 1.30, gold: 1.45, lifeAdd: 16, luck: 25 } },
+      { id: "eternal", name: "不老の昼寝",       rarity: "UR", desc: "眠るだけで老いも傷も癒える究極体質。", mods: { hp: 1.35, pow: 1.45, lifeAdd: 30 } }
+    ],
+
+    orders: [
+      { id: "town",    name: "🏘️ 町暮らし・買物", desc: "町で鍛錬・勉強・武器防具の買い物を楽しむ", mods: { gold: 1.08 } },
+      { id: "guild",   name: "📜 ギルド＆パーティ", desc: "ギルドで仲間を集め依頼達成・ランク昇格を狙う", mods: { exp: 1.10 } },
+      { id: "church",  name: "⛪ 教会巡礼・祈り",   desc: "教会で回復と祈りを捧げ、信仰と長寿を高める", mods: { def: 1.08, mp: 1.10 } },
+      { id: "hunt",    name: "⚔️ 魔物討伐の旅",   desc: "周囲のモンスターを技と魔法で狩りまくる", mods: { pow: 1.08 } },
+      { id: "dungeon", name: "🕳️ 1F迷宮・火山・隕石", desc: "迷宮や火山・隕石跡へ挑み超レア装備を狙う", mods: { luck: 10 } },
+      { id: "war",     name: "🛡️ 国家従軍・制圧", desc: "所属国の戦争へ参戦し敵領土を塗り替える", mods: { pow: 1.12 } },
+      { id: "rival",   name: "🔥 ライバル追跡",   desc: "ライバルを追いかけ直接対決で切磋琢磨", mods: { exp: 1.15 } },
+      { id: "dragon",  name: "🐉 古龍討伐の旅",   desc: "16×16の古龍を追跡し伝説の討伐を目指す", mods: { pow: 1.15 } }
+    ],
+
+    // 1フロア制ダンジョン定義（registry経由で後から自由に追加可能）
+    dungeons: [
+      { id: "ancient_ruin", name: "古代の石迷宮",   floorColor: "#1b1d33", wallColor: "#323556", diff: 1.0, gold: 240, exp: 55, rareSource: null },
+      { id: "goblin_den",   name: "苔むした洞窟",   floorColor: "#17261f", wallColor: "#2d4a3a", diff: 0.9, gold: 190, exp: 45, rareSource: null },
+      { id: "magma_cavern", name: "紅蓮の溶岩洞",   floorColor: "#2c1718", wallColor: "#542628", diff: 1.45,gold: 420, exp: 85, rareSource: "volcano" },
+      { id: "star_vault",   name: "星鉄の封印回廊", floorColor: "#1d1633", wallColor: "#3f2e6b", diff: 1.75,gold: 620, exp: 110,rareSource: "meteor" }
+    ],
+
+    // パーティ内人間ドラマ定義（registry経由で追加可能）
+    partyEvents: [
+      {
+        id: "campfire", name: "焚き火トーク", minAff: 20, maxAff: 100, weight: 28,
+        affDelta: 10, hpHeal: 0.25,
+        heroBubble: "🍖うまいな！", mateBubble: "😆最高だね！",
+        log: "🏕️【パーティ】{hero}と{mate}は焚き火を囲んで語り合い、絆が深まった。"
+      },
+      {
+        id: "quarrel", name: "方針のケンカ", minAff: 0, maxAff: 72, weight: 22,
+        affDelta: -14,
+        heroBubble: "💢なんだと！", mateBubble: "😤やってられるか！",
+        log: "💢【ケンカ】{hero}と{mate}がルート選びで激しく言い争った…（仲良し度ダウン）"
+      },
+      {
+        id: "combo_train", name: "連携特訓", minAff: 35, maxAff: 100, weight: 22,
+        affDelta: 8, powBonus: 2,
+        heroBubble: "⚔️息ピッタリ！", mateBubble: "✨任せろ！",
+        log: "⚔️【連携】{hero}と{mate}が息の合った連携技を編み出した！（戦力+2）"
+      },
+      {
+        id: "romance", name: "恋仲に発展", minAff: 75, maxAff: 100, requireNotLover: true, weight: 30,
+        affDelta: 15, becomeLover: true, hpHeal: 0.5,
+        heroBubble: "😳ずっと一緒だ", mateBubble: "💕好きです…！",
+        log: "💘【恋仲】度重なる冒険を経て、{hero}と{mate}はついに恋人同士になった！！"
+      },
+      {
+        id: "lover_gift", name: "恋人の差し入れ", minAff: 75, maxAff: 100, requireLover: true, weight: 26,
+        affDelta: 6, hpHeal: 0.4, goldBonus: 80,
+        heroBubble: "💕ありがとう！", mateBubble: "🍱無理しないでね",
+        log: "💕【恋仲】恋人の{mate}が手料理と差し入れをくれ、{hero}は元気を取り戻した！"
+      },
+      {
+        id: "breakup", name: "仲間割れ・脱退", minAff: 0, maxAff: 18, weight: 45,
+        leaveParty: true,
+        heroBubble: "😢待ってくれ…", mateBubble: "💔もう限界だ！",
+        log: "💔【仲間割れ】関係が悪化しきった{mate}がパーティを去ってしまった…"
+      }
     ],
 
     jobMeta: {
@@ -47,7 +143,6 @@
       thief_king:   { pow: 98, def: 42, hp: 240, mp: 70, inc: 280, next: [], reqLv: 99, skills: ["影分身","幻影乱舞"], spells: ["ヒール"] }
     },
 
-    // 技（物理スキル）
     skills: {
       "強斬り":     { mult: 1.35, mp: 4,  color: "#ffd400" },
       "急所突き":   { mult: 1.40, mp: 4,  color: "#52d18a" },
@@ -62,7 +157,6 @@
       "幻影乱舞":   { mult: 2.20, mp: 18, color: "#c58bff" }
     },
 
-    // 魔法（攻撃＆回復）
     spells: {
       "ファイア":   { kind: "atk",  mult: 1.55, mp: 8,  color: "#ff6b4a" },
       "サンダー":   { kind: "atk",  mult: 1.70, mp: 11, color: "#ffe066" },
@@ -73,37 +167,23 @@
       "聖なる祈り": { kind: "pray", healPct: 0.35, mp: 10, color: "#fff3a8" }
     },
 
-    cheats: [
-      { id: "weed",    name: "雑草と会話",       rarity: "N",  powMod: 1.04, goldMod: 1.05, lifeMod: 2 },
-      { id: "tea",     name: "常時適温のお茶",   rarity: "N",  powMod: 1.02, goldMod: 1.06, lifeMod: 6 },
-      { id: "sense",   name: "宝の匂いがわかる", rarity: "R",  powMod: 1.10, goldMod: 1.28, lifeMod: 0 },
-      { id: "stomach", name: "無限の胃袋",       rarity: "R",  powMod: 1.18, goldMod: 1.10, lifeMod: 8 },
-      { id: "sword",   name: "剣聖の直感",       rarity: "SR", powMod: 1.42, goldMod: 1.15, lifeMod: 4 },
-      { id: "mana",    name: "魔力暴走体質",     rarity: "SR", powMod: 1.50, goldMod: 1.20, lifeMod: -4 },
-      { id: "gold",    name: "黄金の商才",       rarity: "SR", powMod: 1.15, goldMod: 1.65, lifeMod: 0 },
-      { id: "godfav",  name: "星辰の導き",       rarity: "UR", powMod: 1.68, goldMod: 1.55, lifeMod: 16 },
-      { id: "eternal", name: "不老の昼寝",       rarity: "UR", powMod: 1.45, goldMod: 1.35, lifeMod: 30 }
-    ],
-
-    // 武器（店売り＋レア探索・隕石・火山限定ドロップ）
     weapons: [
-      { id: "bronze",   name: "青銅の剣",       rarity: "N",    icon: "🗡️", cost: 130,  pow: 10, shop: true },
+      { id: "bronze",   name: "青銅の剣",         rarity: "N",    icon: "🗡️", cost: 130,  pow: 10, shop: true },
       { id: "iron",     name: "鋼のロングソード", rarity: "N",    icon: "⚔️", cost: 320,  pow: 22, shop: true },
-      { id: "rune",     name: "ルーンの魔杖剣", rarity: "R",    icon: "🪄", cost: 680,  pow: 40, shop: true },
-      { id: "mithril",  name: "ミスリル聖刃",   rarity: "SR",   icon: "💎", cost: 1400, pow: 68, shop: true },
+      { id: "rune",     name: "ルーンの魔杖剣",   rarity: "R",    icon: "🪄", cost: 680,  pow: 40, shop: true },
+      { id: "mithril",  name: "ミスリル聖刃",     rarity: "SR",   icon: "💎", cost: 1400, pow: 68, shop: true },
       { id: "flame",    name: "紅蓮火山の業炎剣", rarity: "UR",   icon: "🔥", cost: 0,    pow: 96, shop: false, source: "volcano" },
-      { id: "stariron", name: "隕鉄の星剣",     rarity: "MYTH", icon: "☄️", cost: 0,    pow: 128, shop: false, source: "meteor" },
-      { id: "dragon_b", name: "竜殺しの神剣",   rarity: "MYTH", icon: "👑", cost: 0,    pow: 140, shop: false, source: "dragon" }
+      { id: "stariron", name: "隕鉄の星剣",       rarity: "MYTH", icon: "☄️", cost: 0,    pow: 128, shop: false, source: "meteor" },
+      { id: "dragon_b", name: "竜殺しの神剣",     rarity: "MYTH", icon: "👑", cost: 0,    pow: 140, shop: false, source: "dragon" }
     ],
 
-    // 防具（店売り＋レア限定ドロップ）
     armors: [
-      { id: "leather",  name: "革の胸当て",     rarity: "N",    icon: "🦺", cost: 120,  def: 8,  hp: 20, shop: true },
-      { id: "chain",    name: "鎖帷子",         rarity: "N",    icon: "🛡️", cost: 300,  def: 18, hp: 45, shop: true },
-      { id: "silver_a", name: "白銀の騎士鎧",   rarity: "R",    icon: "⚜️", cost: 650,  def: 32, hp: 80, shop: true },
-      { id: "mith_a",   name: "ミスリル聖鎧",   rarity: "SR",   icon: "💠", cost: 1350, def: 52, hp: 130, shop: true },
-      { id: "magma_a",  name: "黒曜火山の炎鎧", rarity: "UR",   icon: "🌋", cost: 0,    def: 76, hp: 190, shop: false, source: "volcano" },
-      { id: "aegis",    name: "星屑のイージス", rarity: "MYTH", icon: "✨", cost: 0,    def: 105,hp: 260, shop: false, source: "meteor" }
+      { id: "leather",  name: "革の胸当て",       rarity: "N",    icon: "🦺", cost: 120,  def: 8,  hp: 20, shop: true },
+      { id: "chain",    name: "鎖帷子",           rarity: "N",    icon: "🛡️", cost: 300,  def: 18, hp: 45, shop: true },
+      { id: "silver_a", name: "白銀の騎士鎧",     rarity: "R",    icon: "⚜️", cost: 650,  def: 32, hp: 80, shop: true },
+      { id: "mith_a",   name: "ミスリル聖鎧",     rarity: "SR",   icon: "💠", cost: 1350, def: 52, hp: 130, shop: true },
+      { id: "magma_a",  name: "黒曜火山の炎鎧",   rarity: "UR",   icon: "🌋", cost: 0,    def: 76, hp: 190, shop: false, source: "volcano" },
+      { id: "aegis",    name: "星屑のイージス",   rarity: "MYTH", icon: "✨", cost: 0,    def: 105,hp: 260, shop: false, source: "meteor" }
     ],
 
     guildRanks: [
@@ -116,32 +196,13 @@
       { rank: "S", pts: 560, bonus: 95 }
     ],
 
-    // 主役への指示（8種・教会での祈り＆ギルド依頼を含む）
-    orders: [
-      { id: "town",    name: "🏘️ 町暮らし・買物", desc: "町で鍛錬・勉強・武器防具の買い物を楽しむ" },
-      { id: "guild",   name: "📜 ギルド依頼・昇格", desc: "ギルドを巡り依頼達成・ランク昇格とレア報酬を狙う" },
-      { id: "church",  name: "⛪ 教会巡礼・祈り",   desc: "教会で回復と祈りを捧げ、信仰と長寿を高める" },
-      { id: "hunt",    name: "⚔️ 魔物討伐の旅",   desc: "周囲のモンスターを技と魔法で狩りまくる" },
-      { id: "dungeon", name: "🕳️ 迷宮・火山・隕石", desc: "迷宮や火山・隕石跡へ挑み超レア装備を狙う" },
-      { id: "war",     name: "🛡️ 国家従軍・制圧", desc: "所属国の戦争へ参戦し敵領土を塗り替える" },
-      { id: "rival",   name: "🔥 ライバル追跡",   desc: "ライバルを追いかけ直接対決で切磋琢磨" },
-      { id: "dragon",  name: "🐉 古龍討伐の旅",   desc: "16×16の古龍を追跡し伝説の討伐を目指す" }
-    ],
-
     chapters: [
       { num: 1, title: "第1章：見習いの旅立ち",   goal: "Lv.5到達 または 最初の転職を果たす", rewardGold: 250, rewardPow: 8 },
-      { num: 2, title: "第2章：ギルドとライバル", goal: "ライバルと遭遇、またはギルドランクD到達", rewardGold: 500, rewardPow: 15 },
-      { num: 3, title: "第3章：上級職への覚醒",   goal: "ランク2（上級職）以上へクラスチェンジする", rewardGold: 900, rewardPow: 24 },
+      { num: 2, title: "第2章：仲間とライバル",   goal: "ギルドで仲間加入、またはライバル遭遇", rewardGold: 500, rewardPow: 15 },
+      { num: 3, title: "第3章：迷宮踏破と覚醒",   goal: "1Fダンジョン踏破 または ランク2上級職へ覚醒", rewardGold: 900, rewardPow: 24 },
       { num: 4, title: "第4章：天変地異と大戦",   goal: "敵領土を制圧、または古龍/レア装備を獲得", rewardGold: 1500, rewardPow: 38 },
       { num: 5, title: "最終章：伝説の王へ",      goal: "ランク3（王）へ到達、または伝説を次世代へ継承", rewardGold: 3000, rewardPow: 60 }
     ],
-
-    personalityNames: {
-      hot: "熱血",
-      cool: "クール",
-      chill: "のんびり",
-      bold: "野心家"
-    },
 
     dialogues: {
       born: {
@@ -187,10 +248,16 @@
         bold:  ["神の法則すら見極めてみせる", "祈りもまた力のうちだ"]
       },
       guild: {
-        hot:   ["ギルド依頼完了！ランク上がったぜ！", "次のデカい依頼はどこだ！"],
+        hot:   ["ギルド依頼完了！いい仕事したぜ！", "次のデカい依頼はどこだ！"],
         cool:  ["依頼達成。報酬を受け取ろう", "ギルドの評価も上がってきたな"],
-        chill: ["おつかい完了〜みんな喜んでたよ", "ギルドの看板娘さん優しいね"],
+        chill: ["おつかい完了〜みんな喜んでたよ", "ギルドって賑やかで楽しいね"],
         bold:  ["ギルドの名声も俺のものだ", "最高ランクまで一気に駆け上がる"]
+      },
+      dungeon_clear: {
+        hot:   ["迷宮ゴール到達！お宝ざくざくだぜ！", "やったな！見事完全踏破だ！"],
+        cool:  ["ゴール確認。無事踏破完了だ", "収穫は上々だな"],
+        chill: ["わーいゴールだぁ！帰って休もう〜", "迷宮探検ドキドキしたね！"],
+        bold:  ["この迷宮も俺の庭同然よ！", "最奥の宝、確かに頂戴した"]
       },
       classup: {
         hot:   ["うおお！【{job}】に覚醒したぜ！", "新しい技と魔法が溢れてくる！！"],
