@@ -9,11 +9,6 @@
         localStorage.removeItem('isekai_chronicle_512_v2');
       } catch (e) {}
 
-      k.on('storage:check', req => {
-        try { req.hasSave = Boolean(localStorage.getItem(KEY)); }
-        catch (e) { req.hasSave = false; }
-      });
-
       k.on('save:request', (opts = {}) => {
         const payload = { data: {} };
         k.emit('save:collect', payload);
@@ -41,8 +36,7 @@
       k.on('save:clearAll', () => {
         localStorage.removeItem(KEY);
         k.emit('sim:hardReset');
-        k.emit('opening:showTitle', { hasSave: false });
-        k.emit('ui:toast', { message: 'データを完全に初期化しました' });
+        k.emit('ui:toast', { message: '最初からやり直しました' });
       });
     }
   });
