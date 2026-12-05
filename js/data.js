@@ -2,8 +2,6 @@
   'use strict';
 
   window.GAME_DATA = {
-    SEASONS: ["春", "夏", "秋", "冬"],
-
     names: {
       first: ["アルト","リナ","カイル","セラ","レオン","ミア","ゼノ","ノア","ルカ","エリス","バル","フィナ","シオン","ガロ","ユナ","ハルト","クロエ","ヴァイス"],
       last:  ["フォン","クロウ","シルヴァ","ヴァル","アッシュ","ルミナス","アイアン","リーフ","ストーム","グレイ","ノヴァ","ベル"]
@@ -17,307 +15,198 @@
       { id: 5, key: "arcana",   name: "魔導帝国アルカ", short: "アルカ",     color: "#a855f7", religion: "🔮星辰教会" }
     ],
 
-    /* =========================================================
-       拡張しやすい標準フォーマット（mods でゲーム影響を簡単調整）
-       mods: { pow, def, hp, mp, gold, exp, lifeAdd, luck }
-    ========================================================= */
-    genders: [
-      { id: "male",    name: "男性",       icon: "♂", mods: { pow: 1.04, hp: 1.04 } },
-      { id: "female",  name: "女性",       icon: "♀", mods: { mp: 1.06, luck: 4 } },
-      { id: "neutral", name: "ニュートラル", icon: "✦", mods: { exp: 1.06, gold: 1.05 } }
-    ],
-
-    races: [
-      { id: "human", name: "人間",     lifespan: [72, 88],   mods: { exp: 1.08, gold: 1.10 } },
-      { id: "elf",   name: "エルフ",   lifespan: [115, 148], mods: { mp: 1.25, pow: 1.06, def: 0.95 } },
-      { id: "beast", name: "獣人",     lifespan: [64, 78],   mods: { pow: 1.18, hp: 1.10, def: 1.05 } },
-      { id: "dwarf", name: "ドワーフ", lifespan: [85, 108],  mods: { def: 1.22, hp: 1.15, gold: 1.12 } }
-    ],
-
-    roles: [
-      { id: "vanguard", name: "前衛（剣士系）", jobId: "warrior_app", desc: "高いHPと物理技で前線を張る", mods: { pow: 1.10, hp: 1.12 } },
-      { id: "rogue",    name: "遊撃（盗賊系）", jobId: "thief_app",   desc: "金運・幸運が高く宝箱やレアに強い", mods: { gold: 1.20, luck: 10 } },
-      { id: "mystic",   name: "術師（聖職・魔導）", jobId: "priest_app", desc: "回復魔法と攻撃魔法を使いこなす", mods: { mp: 1.30, def: 1.05 } }
-    ],
-
-    personalities: [
-      { id: "hot",   name: "熱血",     mods: { pow: 1.08, exp: 1.05 }, compat: { hot: 5, cool: 10, chill: 18, bold: -12 } },
-      { id: "cool",  name: "クール",   mods: { def: 1.08, mp: 1.06 },  compat: { hot: 10, cool: 8, chill: 14, bold: 4 } },
-      { id: "chill", name: "のんびり", mods: { lifeAdd: 6, gold: 1.05 }, compat: { hot: 18, cool: 14, chill: 15, bold: 6 } },
-      { id: "bold",  name: "野心家",   mods: { pow: 1.10, gold: 1.12 }, compat: { hot: -12, cool: 4, chill: 6, bold: -16 } }
-    ],
-
-    personalityNames: { hot: "熱血", cool: "クール", chill: "のんびり", bold: "野心家" },
-
-    cheats: [
-      { id: "weed",    name: "雑草と会話",       rarity: "N",  desc: "草の愚痴を聞き、薬草や抜け道に気づく。", mods: { pow: 1.04, gold: 1.06, lifeAdd: 2, luck: 5 } },
-      { id: "tea",     name: "常時適温のお茶",   rarity: "N",  desc: "いつでも美味しいお茶で心身が癒える。", mods: { hp: 1.08, mp: 1.08, lifeAdd: 6 } },
-      { id: "sense",   name: "宝の匂いがわかる", rarity: "R",  desc: "迷宮の宝箱やレア装備の気配を察知する。", mods: { gold: 1.30, luck: 18, pow: 1.08 } },
-      { id: "stomach", name: "無限の胃袋",       rarity: "R",  desc: "何でも消化して強靭な肉体を作る。", mods: { hp: 1.25, def: 1.15, pow: 1.15, lifeAdd: 8 } },
-      { id: "sword",   name: "剣聖の直感",       rarity: "SR", desc: "刃の軌道を見切り会心の一撃を放つ。", mods: { pow: 1.42, exp: 1.15, lifeAdd: 4 } },
-      { id: "mana",    name: "魔力暴走体質",     rarity: "SR", desc: "規格外の魔力を秘めるが寿命を削る。", mods: { pow: 1.48, mp: 1.50, lifeAdd: -4 } },
-      { id: "gold",    name: "黄金の商才",       rarity: "SR", desc: "あらゆる商談と報酬が跳ね上がる。", mods: { gold: 1.65, luck: 15, pow: 1.12 } },
-      { id: "godfav",  name: "星辰の導き",       rarity: "UR", desc: "星の巡りに愛され全能力が飛躍する。", mods: { pow: 1.65, def: 1.25, exp: 1.30, gold: 1.45, lifeAdd: 16, luck: 25 } },
-      { id: "eternal", name: "不老の昼寝",       rarity: "UR", desc: "眠るだけで老いも傷も癒える究極体質。", mods: { hp: 1.35, pow: 1.45, lifeAdd: 30 } }
-    ],
-
-    orders: [
-      { id: "town",    name: "🏘️ 町暮らし・買物", desc: "町で鍛錬・勉強・武器防具の買い物を楽しむ", mods: { gold: 1.08 } },
-      { id: "guild",   name: "📜 ギルド＆パーティ", desc: "ギルドで仲間を集め依頼達成・ランク昇格を狙う", mods: { exp: 1.10 } },
-      { id: "church",  name: "⛪ 教会巡礼・祈り",   desc: "教会で回復と祈りを捧げ、信仰と長寿を高める", mods: { def: 1.08, mp: 1.10 } },
-      { id: "hunt",    name: "⚔️ 魔物討伐の旅",   desc: "周囲のモンスターを技と魔法で狩りまくる", mods: { pow: 1.08 } },
-      { id: "dungeon", name: "🕳️ 1F迷宮・火山・隕石", desc: "迷宮や火山・隕石跡へ挑み超レア装備を狙う", mods: { luck: 10 } },
-      { id: "war",     name: "🛡️ 国家従軍・制圧", desc: "所属国の戦争へ参戦し敵領土を塗り替える", mods: { pow: 1.12 } },
-      { id: "rival",   name: "🔥 ライバル追跡",   desc: "ライバルを追いかけ直接対決で切磋琢磨", mods: { exp: 1.15 } },
-      { id: "dragon",  name: "🐉 古龍討伐の旅",   desc: "16×16の古龍を追跡し伝説の討伐を目指す", mods: { pow: 1.15 } }
-    ],
-
-    // 1フロア制ダンジョン定義（registry経由で後から自由に追加可能）
-    dungeons: [
-      { id: "ancient_ruin", name: "古代の石迷宮",   floorColor: "#1b1d33", wallColor: "#323556", diff: 1.0, gold: 240, exp: 55, rareSource: null },
-      { id: "goblin_den",   name: "苔むした洞窟",   floorColor: "#17261f", wallColor: "#2d4a3a", diff: 0.9, gold: 190, exp: 45, rareSource: null },
-      { id: "magma_cavern", name: "紅蓮の溶岩洞",   floorColor: "#2c1718", wallColor: "#542628", diff: 1.45,gold: 420, exp: 85, rareSource: "volcano" },
-      { id: "star_vault",   name: "星鉄の封印回廊", floorColor: "#1d1633", wallColor: "#3f2e6b", diff: 1.75,gold: 620, exp: 110,rareSource: "meteor" }
-    ],
-
-    // パーティ内人間ドラマ定義（registry経由で追加可能）
-    partyEvents: [
+    // 幼少期（Sec1）の過ごし方 6コース
+    childOrders: [
       {
-        id: "campfire", name: "焚き火トーク", minAff: 20, maxAff: 100, weight: 28,
-        affDelta: 10, hpHeal: 0.25,
-        heroBubble: "🍖うまいな！", mateBubble: "😆最高だね！",
-        log: "🏕️【パーティ】{hero}と{mate}は焚き火を囲んで語り合い、絆が深まった。"
+        id: "school", name: "🏫 学校で学ぶ", desc: "魔攻・耐魔法・人望が伸びる（魔導師/賢者向き）",
+        targetType: "town",
+        gains: { magAtk: 4, magDef: 4, charm: 2, align: 3, gold: 10 },
+        act: "📖登校", bubble: "📖勉強中"
       },
       {
-        id: "quarrel", name: "方針のケンカ", minAff: 0, maxAff: 72, weight: 22,
-        affDelta: -14,
-        heroBubble: "💢なんだと！", mateBubble: "😤やってられるか！",
-        log: "💢【ケンカ】{hero}と{mate}がルート選びで激しく言い争った…（仲良し度ダウン）"
+        id: "master", name: "⚔️ 師匠につく", desc: "物攻・耐肉体が大きく伸びる（騎士/戦士向き）",
+        targetType: "guild",
+        gains: { physAtk: 5, physDef: 4, charisma: 1, align: 2, gold: 15 },
+        act: "⚔️修行", bubble: "⚔️師匠の稽古"
       },
       {
-        id: "combo_train", name: "連携特訓", minAff: 35, maxAff: 100, weight: 22,
-        affDelta: 8, powBonus: 2,
-        heroBubble: "⚔️息ピッタリ！", mateBubble: "✨任せろ！",
-        log: "⚔️【連携】{hero}と{mate}が息の合った連携技を編み出した！（戦力+2）"
+        id: "outlaw", name: "🏴‍☠️ 山賊・海賊の子分", desc: "闇攻撃・耐闇・カリスマが伸び闇寄りになる",
+        targetType: "bandit",
+        gains: { darkAtk: 5, darkDef: 3, charisma: 3, align: -12, gold: 45 },
+        act: "🏴‍☠️子分", bubble: "🏴‍☠️悪巧み"
       },
       {
-        id: "romance", name: "恋仲に発展", minAff: 75, maxAff: 100, requireNotLover: true, weight: 30,
-        affDelta: 15, becomeLover: true, hpHeal: 0.5,
-        heroBubble: "😳ずっと一緒だ", mateBubble: "💕好きです…！",
-        log: "💘【恋仲】度重なる冒険を経て、{hero}と{mate}はついに恋人同士になった！！"
+        id: "church", name: "⛪ 教会で祈り奉仕", desc: "耐魔法・耐闇・回復魔法が伸び光寄りになる",
+        targetType: "church",
+        gains: { magDef: 3, darkDef: 4, charm: 3, align: 12, gold: 5 },
+        act: "⛪奉仕", bubble: "🙏祈り"
       },
       {
-        id: "lover_gift", name: "恋人の差し入れ", minAff: 75, maxAff: 100, requireLover: true, weight: 26,
-        affDelta: 6, hpHeal: 0.4, goldBonus: 80,
-        heroBubble: "💕ありがとう！", mateBubble: "🍱無理しないでね",
-        log: "💕【恋仲】恋人の{mate}が手料理と差し入れをくれ、{hero}は元気を取り戻した！"
+        id: "play", name: "🏘️ 町のみんなと遊ぶ", desc: "人望（コミュ力）・カリスマ・好かれやすさが急上昇",
+        targetType: "capital",
+        gains: { charm: 5, charisma: 4, physDef: 2, align: 5, gold: 25 },
+        act: "🎲遊び", bubble: "😄仲間づくり"
       },
       {
-        id: "breakup", name: "仲間割れ・脱退", minAff: 0, maxAff: 18, weight: 45,
-        leaveParty: true,
-        heroBubble: "😢待ってくれ…", mateBubble: "💔もう限界だ！",
-        log: "💔【仲間割れ】関係が悪化しきった{mate}がパーティを去ってしまった…"
+        id: "spar", name: "🌲 町外れで実戦修行", desc: "モンスターと土煙バトル！実戦経験と賞金を得る",
+        targetType: "wild",
+        gains: { physAtk: 3, physDef: 3, darkAtk: 2, align: 0, gold: 20 },
+        act: "⚔️実戦", bubble: "⚔️腕試し!"
       }
     ],
 
-    jobMeta: {
-      warrior_app:  { pow: 12, def: 6,  hp: 45,  mp: 10, inc: 30, next: ["warrior", "knight", "magic_war"], reqLv: 4,  skills: ["強斬り"], spells: [] },
-      thief_app:    { pow: 11, def: 5,  hp: 38,  mp: 12, inc: 38, next: ["thief"],                          reqLv: 4,  skills: ["急所突き"], spells: [] },
-      priest_app:   { pow: 10, def: 5,  hp: 40,  mp: 24, inc: 32, next: ["priest", "mage"],                 reqLv: 4,  skills: [], spells: ["ヒール"] },
-
-      warrior:      { pow: 26, def: 14, hp: 90,  mp: 16, inc: 55, next: ["hero", "paladin"],                reqLv: 11, skills: ["強斬り","旋風斬"], spells: [] },
-      knight:       { pow: 28, def: 20, hp: 105, mp: 18, inc: 65, next: ["paladin", "hero"],                reqLv: 11, skills: ["強斬り","鉄壁ガード"], spells: [] },
-      magic_war:    { pow: 30, def: 15, hp: 88,  mp: 34, inc: 62, next: ["hero", "archmage"],               reqLv: 11, skills: ["魔刃斬"], spells: ["ファイア"] },
-      magic_knight: { pow: 32, def: 19, hp: 100, mp: 36, inc: 70, next: ["paladin", "archmage"],            reqLv: 11, skills: ["魔刃斬","鉄壁ガード"], spells: ["サンダー"] },
-      mage:         { pow: 28, def: 10, hp: 70,  mp: 58, inc: 65, next: ["archmage", "magic_knight"],       reqLv: 11, skills: [], spells: ["ファイア","サンダー"] },
-      priest:       { pow: 22, def: 13, hp: 82,  mp: 55, inc: 60, next: ["bishop", "paladin"],              reqLv: 11, skills: [], spells: ["ヒール","聖なる祈り"] },
-      thief:        { pow: 25, def: 11, hp: 76,  mp: 22, inc: 78, next: ["thief_king"],                     reqLv: 14, skills: ["急所突き","影分身"], spells: [] },
-
-      hero:         { pow: 64, def: 34, hp: 185, mp: 60, inc: 130, next: ["dragon_king"],                   reqLv: 22, skills: ["旋風斬","蒼穹一閃"], spells: ["ヒール","サンダー"] },
-      paladin:      { pow: 58, def: 44, hp: 200, mp: 55, inc: 125, next: ["dragon_king"],                   reqLv: 22, skills: ["鉄壁ガード","聖光剣"], spells: ["ヒール","聖なる祈り"] },
-      archmage:     { pow: 62, def: 22, hp: 135, mp: 120,inc: 135, next: ["demon_king"],                    reqLv: 22, skills: [], spells: ["ファイア","サンダー","メテオ"] },
-      bishop:       { pow: 50, def: 28, hp: 155, mp: 115,inc: 120, next: ["dragon_king"],                   reqLv: 22, skills: [], spells: ["ヒール","大回復","聖なる祈り"] },
-
-      dragon_king:  { pow: 118,def: 60, hp: 320, mp: 110,inc: 240, next: [], reqLv: 99, skills: ["蒼穹一閃","竜王覇斬"], spells: ["大回復","メテオ"] },
-      demon_king:   { pow: 124,def: 54, hp: 300, mp: 160,inc: 230, next: [], reqLv: 99, skills: ["暗黒滅裂"], spells: ["メテオ","地獄の業火"] },
-      thief_king:   { pow: 98, def: 42, hp: 240, mp: 70, inc: 280, next: [], reqLv: 99, skills: ["影分身","幻影乱舞"], spells: ["ヒール"] }
-    },
-
+    // 技＆魔法定義
     skills: {
-      "強斬り":     { mult: 1.35, mp: 4,  color: "#ffd400" },
-      "急所突き":   { mult: 1.40, mp: 4,  color: "#52d18a" },
-      "旋風斬":     { mult: 1.55, mp: 8,  color: "#ff9f43" },
-      "鉄壁ガード": { mult: 1.25, mp: 6,  color: "#7de2ff", defBoost: true },
-      "魔刃斬":     { mult: 1.60, mp: 10, color: "#c58bff" },
-      "影分身":     { mult: 1.65, mp: 9,  color: "#52d18a" },
-      "蒼穹一閃":   { mult: 2.00, mp: 16, color: "#55d6ff" },
-      "聖光剣":     { mult: 1.95, mp: 16, color: "#fff3a8" },
-      "竜王覇斬":   { mult: 2.40, mp: 24, color: "#ffd400" },
-      "暗黒滅裂":   { mult: 2.45, mp: 24, color: "#ff4a5a" },
-      "幻影乱舞":   { mult: 2.20, mp: 18, color: "#c58bff" }
+      "体当たり":   { kind: "phys", mult: 1.25, mp: 3, color: "#ffd400" },
+      "強斬り":     { kind: "phys", mult: 1.40, mp: 5, color: "#ff9f43" },
+      "不意打ち":   { kind: "dark", mult: 1.45, mp: 5, color: "#c58bff" },
+      "鉄壁ガード": { kind: "phys", mult: 1.20, mp: 5, color: "#7de2ff" }
     },
-
     spells: {
-      "ファイア":   { kind: "atk",  mult: 1.55, mp: 8,  color: "#ff6b4a" },
-      "サンダー":   { kind: "atk",  mult: 1.70, mp: 11, color: "#ffe066" },
-      "メテオ":     { kind: "atk",  mult: 2.35, mp: 24, color: "#ff4a5a" },
-      "地獄の業火": { kind: "atk",  mult: 2.50, mp: 26, color: "#c58bff" },
-      "ヒール":     { kind: "heal", healPct: 0.45, mp: 8,  color: "#4cd97b" },
-      "大回復":     { kind: "heal", healPct: 0.85, mp: 16, color: "#7de2ff" },
-      "聖なる祈り": { kind: "pray", healPct: 0.35, mp: 10, color: "#fff3a8" }
+      "ファイア": { kind: "mag",  mult: 1.50, mp: 7, color: "#ff6b4a" },
+      "サンダー": { kind: "mag",  mult: 1.65, mp: 9, color: "#ffe066" },
+      "ダーク":   { kind: "dark", mult: 1.55, mp: 8, color: "#a855f7" },
+      "ヒール":   { kind: "heal", healPct: 0.45, mp: 6, color: "#4cd97b" }
     },
 
     weapons: [
-      { id: "bronze",   name: "青銅の剣",         rarity: "N",    icon: "🗡️", cost: 130,  pow: 10, shop: true },
-      { id: "iron",     name: "鋼のロングソード", rarity: "N",    icon: "⚔️", cost: 320,  pow: 22, shop: true },
-      { id: "rune",     name: "ルーンの魔杖剣",   rarity: "R",    icon: "🪄", cost: 680,  pow: 40, shop: true },
-      { id: "mithril",  name: "ミスリル聖刃",     rarity: "SR",   icon: "💎", cost: 1400, pow: 68, shop: true },
-      { id: "flame",    name: "紅蓮火山の業炎剣", rarity: "UR",   icon: "🔥", cost: 0,    pow: 96, shop: false, source: "volcano" },
-      { id: "stariron", name: "隕鉄の星剣",       rarity: "MYTH", icon: "☄️", cost: 0,    pow: 128, shop: false, source: "meteor" },
-      { id: "dragon_b", name: "竜殺しの神剣",     rarity: "MYTH", icon: "👑", cost: 0,    pow: 140, shop: false, source: "dragon" }
+      { id: "wood",    name: "木刀",         rarity: "N", icon: "🏏", cost: 80,  pow: 6 },
+      { id: "bronze",  name: "青銅の剣",     rarity: "N", icon: "🗡️", cost: 160, pow: 12 },
+      { id: "iron",    name: "鋼の刃",       rarity: "R", icon: "⚔️", cost: 340, pow: 24 },
+      { id: "rune",    name: "ルーンの魔杖", rarity: "SR",icon: "🪄", cost: 680, pow: 40 }
     ],
-
     armors: [
-      { id: "leather",  name: "革の胸当て",       rarity: "N",    icon: "🦺", cost: 120,  def: 8,  hp: 20, shop: true },
-      { id: "chain",    name: "鎖帷子",           rarity: "N",    icon: "🛡️", cost: 300,  def: 18, hp: 45, shop: true },
-      { id: "silver_a", name: "白銀の騎士鎧",     rarity: "R",    icon: "⚜️", cost: 650,  def: 32, hp: 80, shop: true },
-      { id: "mith_a",   name: "ミスリル聖鎧",     rarity: "SR",   icon: "💠", cost: 1350, def: 52, hp: 130, shop: true },
-      { id: "magma_a",  name: "黒曜火山の炎鎧",   rarity: "UR",   icon: "🌋", cost: 0,    def: 76, hp: 190, shop: false, source: "volcano" },
-      { id: "aegis",    name: "星屑のイージス",   rarity: "MYTH", icon: "✨", cost: 0,    def: 105,hp: 260, shop: false, source: "meteor" }
+      { id: "cloth",   name: "丈夫な旅服",   rarity: "N", icon: "👕", cost: 80,  def: 5,  hp: 15 },
+      { id: "leather", name: "革の胸当て",   rarity: "N", icon: "🦺", cost: 160, def: 10, hp: 30 },
+      { id: "chain",   name: "鎖帷子",       rarity: "R", icon: "🛡️", cost: 340, def: 20, hp: 60 }
     ],
 
-    guildRanks: [
-      { rank: "F", pts: 0,   bonus: 0 },
-      { rank: "E", pts: 25,  bonus: 6 },
-      { rank: "D", pts: 70,  bonus: 14 },
-      { rank: "C", pts: 140, bonus: 26 },
-      { rank: "B", pts: 240, bonus: 42 },
-      { rank: "A", pts: 380, bonus: 65 },
-      { rank: "S", pts: 560, bonus: 95 }
-    ],
+    // 性格（戦闘時の逃走判定・セリフ口調に直結）
+    personalityNames: {
+      hot:   "熱血（最後まで戦う）",
+      cool:  "クール（不利なら撤退）",
+      chill: "のんびり（よく逃げる）",
+      bold:  "野心家（強気に攻める）"
+    },
+    fleeThreshold: { hot: 0.0, bold: 0.12, cool: 0.35, chill: 0.50 },
 
-    chapters: [
-      { num: 1, title: "第1章：見習いの旅立ち",   goal: "Lv.5到達 または 最初の転職を果たす", rewardGold: 250, rewardPow: 8 },
-      { num: 2, title: "第2章：仲間とライバル",   goal: "ギルドで仲間加入、またはライバル遭遇", rewardGold: 500, rewardPow: 15 },
-      { num: 3, title: "第3章：迷宮踏破と覚醒",   goal: "1Fダンジョン踏破 または ランク2上級職へ覚醒", rewardGold: 900, rewardPow: 24 },
-      { num: 4, title: "第4章：天変地異と大戦",   goal: "敵領土を制圧、または古龍/レア装備を獲得", rewardGold: 1500, rewardPow: 38 },
-      { num: 5, title: "最終章：伝説の王へ",      goal: "ランク3（王）へ到達、または伝説を次世代へ継承", rewardGold: 3000, rewardPow: 60 }
+    // 全60種のチート能力（N:15 / R:15 / SR:12 / UR:10 / MYTH:8）
+    cheats: [
+      // 【N】15種
+      { id:"c01", rarity:"N", name:"雑草と会話できる", desc:"道端の草が落とし物や薬草の場所を教えてくれる。", mods:{ charm:5 }, effect:"weed" },
+      { id:"c02", rarity:"N", name:"お茶が常に適温", desc:"休息時のHP/MP回復量が1.4倍になるささやかな加護。", mods:{ magDef:5 }, effect:"tea" },
+      { id:"c03", rarity:"N", name:"絶対方向音痴", desc:"よく迷うが、予想外のレア発見率が上がる。", mods:{ darkDef:4 }, effect:"lost" },
+      { id:"c04", rarity:"N", name:"蚊に刺されない", desc:"森での戦闘ダメージを常に15%軽減する。", mods:{ physDef:4 }, effect:"bug" },
+      { id:"c05", rarity:"N", name:"常にいい匂いがする", desc:"人から好かれやすく人望+12、町の仕事収入増。", mods:{ charm:12 }, effect:"scent" },
+      { id:"c06", rarity:"N", name:"寝癖がつかない", desc:"印象が良くギルドや町での評価が上がりやすい。", mods:{ charm:8, charisma:4 }, effect:"hair" },
+      { id:"c07", rarity:"N", name:"じゃんけん絶対勝利", desc:"ライバル対決の勝敗にわずかな幸運補正。", mods:{ charisma:6 }, effect:"rps" },
+      { id:"c08", rarity:"N", name:"値切り上手", desc:"武器・防具の購入価格が常に15%OFFになる。", mods:{ charm:6 }, effect:"bargain" },
+      { id:"c09", rarity:"N", name:"早起き三文の徳", desc:"節目のたびにコツコツお小遣いを拾う。", mods:{ physDef:3 }, effect:"early" },
+      { id:"c10", rarity:"N", name:"動物にモテる", desc:"獣系モンスターからの被ダメージを軽減。", mods:{ physDef:6, charm:6 }, effect:"animal" },
+      { id:"c11", rarity:"N", name:"腹痛にならない", desc:"どんな環境でも自然回復が止まらない頑丈な体。", mods:{ physDef:5, darkDef:5 }, effect:"gut" },
+      { id:"c12", rarity:"N", name:"石ころを遠くへ飛ばせる", desc:"序盤だけ物理攻撃+10と異常に強い特技。", mods:{ physAtk:10 }, effect:"stone" },
+      { id:"c13", rarity:"N", name:"忘れ物を必ず見つける", desc:"戦闘で逃走・敗北してもお金を一切落とさない。", mods:{ darkDef:6 }, effect:"find" },
+      { id:"c14", rarity:"N", name:"雨が降ると少し元気", desc:"気分が乗ると魔法攻撃とMP回復が上がる。", mods:{ magAtk:7 }, effect:"rain" },
+      { id:"c15", rarity:"N", name:"どこでも熟睡できる", desc:"移動中も毎ターン少しずつHPが自然回復する。", mods:{ physDef:4, magDef:4 }, effect:"sleep" },
+      // 【R】15種
+      { id:"c16", rarity:"R", name:"宝の匂いがわかる", desc:"迷宮や探索でのレア発見率と獲得金が大幅上昇。", mods:{ darkAtk:6, charm:6 }, effect:"treasure" },
+      { id:"c17", rarity:"R", name:"無限の胃袋", desc:"敵を倒すたびにHPが回復し最大HPも高い。", mods:{ physDef:10, physAtk:6 }, effect:"stomach" },
+      { id:"c18", rarity:"R", name:"半端な鑑定眼", desc:"装備購入20%OFF＆稀に掘り出し物を見抜く。", mods:{ magAtk:6, charm:8 }, effect:"appraise" },
+      { id:"c19", rarity:"R", name:"スライムに好かれる", desc:"スライム系に無傷で勝利し報酬2倍。", mods:{ charm:10, magDef:6 }, effect:"slime" },
+      { id:"c20", rarity:"R", name:"鉄壁の皮膚", desc:"肉体耐性が大幅に上昇し通常攻撃を弾き返す。", mods:{ physDef:18 }, effect:"skin" },
+      { id:"c21", rarity:"R", name:"ギルドの顔役", desc:"人望とカリスマが高く依頼報酬が1.5倍になる。", mods:{ charm:14, charisma:12 }, effect:"guild" },
+      { id:"c22", rarity:"R", name:"敬虔な祈り手", desc:"光傾向と耐闇が高く、教会での恩恵が2倍。", mods:{ darkDef:15, magDef:10, align:15 }, effect:"pray" },
+      { id:"c23", rarity:"R", name:"魔力の泉", desc:"MP回復量が2倍になり魔法を連発できる。", mods:{ magAtk:12, magDef:8 }, effect:"mana" },
+      { id:"c24", rarity:"R", name:"鍛冶屋気質", desc:"装備中の武器・防具の性能が1.25倍に引き上がる。", mods:{ physAtk:10, physDef:10 }, effect:"smith" },
+      { id:"c25", rarity:"R", name:"韋駄天の足", desc:"移動速度が速く、逃走成功率も極めて高い。", mods:{ physAtk:8, darkAtk:8 }, effect:"fast" },
+      { id:"c26", rarity:"R", name:"逆境の根性", desc:"HP40%以下で全攻撃・防御が一時的に1.45倍。", mods:{ physAtk:10, physDef:10 }, effect:"grit" },
+      { id:"c27", rarity:"R", name:"魔物言語の理解", desc:"魔物と会話して戦わず貢物をもらうことがある。", mods:{ charm:16, darkDef:8 }, effect:"talk_m" },
+      { id:"c28", rarity:"R", name:"旅商人の才覚", desc:"町に立ち寄るたびに交易利益を生み出す。", mods:{ charm:12, charisma:8 }, effect:"merch" },
+      { id:"c29", rarity:"R", name:"薬草学の達人", desc:"森を通るたびにHP回復＆薬草売却で稼ぐ。", mods:{ magDef:10, darkDef:10 }, effect:"herb" },
+      { id:"c30", rarity:"R", name:"国境の守護者", desc:"自国領土内での戦闘で攻防ともに1.35倍。", mods:{ physDef:14, charisma:10 }, effect:"border" },
+      // 【SR】12種
+      { id:"c31", rarity:"SR", name:"剣聖の直感", desc:"物理攻撃が飛躍的に上昇し、技の威力が1.25倍。", mods:{ physAtk:26, physDef:10 }, effect:"sword" },
+      { id:"c32", rarity:"SR", name:"魔力暴走体質", desc:"規格外の魔法火力を誇る魔導の天才。", mods:{ magAtk:30, magDef:12 }, effect:"overload" },
+      { id:"c33", rarity:"SR", name:"黄金の商才", desc:"圧倒的な資金力で最速で最強装備を揃える。", mods:{ charm:20, charisma:18 }, effect:"gold" },
+      { id:"c34", rarity:"SR", name:"経験値倍増の器", desc:"あらゆる修練の吸収速度が1.6倍になる。", mods:{ physAtk:12, magAtk:12, charisma:10 }, effect:"exp2" },
+      { id:"c35", rarity:"SR", name:"戦場の覇王", desc:"軍団指揮時の兵士バフと領土制圧力が大幅増。", mods:{ physAtk:18, charisma:26 }, effect:"warlord" },
+      { id:"c36", rarity:"SR", name:"宿敵殺し", desc:"ライバルとの決闘時のみ全能力が1.45倍。", mods:{ physAtk:16, darkAtk:16 }, effect:"rival" },
+      { id:"c37", rarity:"SR", name:"聖女の加護", desc:"回復魔法の効率が倍増し、周囲の仲間を癒やす。", mods:{ magDef:22, darkDef:22, charm:18, align:25 }, effect:"saint" },
+      { id:"c38", rarity:"SR", name:"炎熱無効の体", desc:"火山・焦土での戦闘力と耐性が跳ね上がる。", mods:{ physDef:20, magDef:18 }, effect:"fireproof" },
+      { id:"c39", rarity:"SR", name:"影の暗殺術", desc:"闇攻撃と奇襲に優れ、格上にも一撃必殺を狙う。", mods:{ darkAtk:28, darkDef:12, align:-15 }, effect:"assassin" },
+      { id:"c40", rarity:"SR", name:"不屈の肉体", desc:"致命傷をHP1で耐え抜き、逆転の機会を掴む。", mods:{ physDef:24, darkDef:14 }, effect:"endure" },
+      { id:"c41", rarity:"SR", name:"英雄のカリスマ", desc:"人望とカリスマが極めて高く有力NPCを惹きつける。", mods:{ charm:24, charisma:28, align:15 }, effect:"hero_chr" },
+      { id:"c42", rarity:"SR", name:"宝箱レーダー", desc:"迷宮・火山・隕石跡でレア装備を高確率で発見。", mods:{ darkAtk:14, charm:14 }, effect:"radar" },
+      // 【UR】10種
+      { id:"c43", rarity:"UR", name:"星辰の導き", desc:"全能力が高水準に開花し、星鉄装備と共鳴する。", mods:{ physAtk:24, magAtk:24, magDef:20, charisma:20 }, effect:"star" },
+      { id:"c44", rarity:"UR", name:"概念無視の昼寝", desc:"休むだけで傷も疲労も完全消滅し能力まで伸びる。", mods:{ physDef:26, magDef:26, darkDef:26 }, effect:"nap" },
+      { id:"c45", rarity:"UR", name:"竜殺しの血統", desc:"古龍・ボス戦での攻撃力が2倍以上に跳ね上がる。", mods:{ physAtk:34, physDef:20 }, effect:"dragonslayer" },
+      { id:"c46", rarity:"UR", name:"技と魔法の天才", desc:"物理・魔法・闇のすべてを自在に操る万能の鬼才。", mods:{ physAtk:25, magAtk:25, darkAtk:25 }, effect:"genius" },
+      { id:"c47", rarity:"UR", name:"天災の呼び声", desc:"神の法則（隕石・噴火）を近くに引き寄せる異能。", mods:{ magAtk:28, darkAtk:20, charisma:16 }, effect:"calamity" },
+      { id:"c48", rarity:"UR", name:"万物吸収（グラトニー）", desc:"敵を倒すたびに少しずつ恒久的に強くなり続ける。", mods:{ physAtk:18, darkAtk:22, physDef:18 }, effect:"gluttony" },
+      { id:"c49", rarity:"UR", name:"絶対防御（イージス）", desc:"あらゆる物理・魔法・闇ダメージを大幅に軽減する要塞。", mods:{ physDef:40, magDef:40, darkDef:30 }, effect:"aegis" },
+      { id:"c50", rarity:"UR", name:"覇王色の威圧", desc:"圧倒的カリスマで格下の魔物を戦わず退散させる。", mods:{ charisma:42, physAtk:22, darkAtk:16 }, effect:"haki" },
+      { id:"c51", rarity:"UR", name:"光の統率者", desc:"軍を率いたとき全兵士の攻防を劇的に底上げする。", mods:{ charisma:38, charm:34, align:35 }, effect:"commander" },
+      { id:"c52", rarity:"UR", name:"無限詠唱", desc:"技と魔法の消費MPが0になり毎ターン必殺技を放つ。", mods:{ magAtk:36, magDef:20 }, effect:"inf_mp" },
+      // 【MYTH】8種
+      { id:"c53", rarity:"MYTH", name:"世界樹の化身", desc:"規格外の耐性と自己再生を誇る大地の守護者。", mods:{ physDef:45, magDef:45, darkDef:45, charm:30, align:40 }, effect:"worldtree" },
+      { id:"c54", rarity:"MYTH", name:"破壊神の片鱗", desc:"防御は紙だが全攻撃力が異次元に跳ね上がる狂戦士。", mods:{ physAtk:60, darkAtk:45, physDef:-10, align:-35 }, effect:"destroyer" },
+      { id:"c55", rarity:"MYTH", name:"運命改変", desc:"敗北の瞬間に時間を巻き戻し逆転勝利を起こす奇跡。", mods:{ magAtk:30, charisma:30, darkDef:30 }, effect:"fate" },
+      { id:"c56", rarity:"MYTH", name:"呪われた黄金手", desc:"異常な財力を生み出すが闇属性へ強く傾く劇薬。", mods:{ charm:25, charisma:35, darkAtk:25, align:-40 }, effect:"midas" },
+      { id:"c57", rarity:"MYTH", name:"魔王の器", desc:"闇のカリスマで魔物や無法者を従える絶対的悪の器。", mods:{ darkAtk:52, magAtk:35, charisma:40, align:-55 }, effect:"demonlord" },
+      { id:"c58", rarity:"MYTH", name:"神の代弁者", desc:"光の極致。圧倒的な人望と耐闇で世界を導く聖者。", mods:{ magDef:42, darkDef:50, charm:45, charisma:35, align:55 }, effect:"oracle" },
+      { id:"c59", rarity:"MYTH", name:"因果逆転の道化", desc:"格上の強敵と戦うほど自分の能力が跳ね上がる異端。", mods:{ darkAtk:35, charm:25, darkDef:25 }, effect:"joker" },
+      { id:"c60", rarity:"MYTH", name:"万象の覇者", desc:"攻防・人望・カリスマすべてが神話級に輝く奇跡の星。", mods:{ physAtk:35, magAtk:35, physDef:30, magDef:30, charm:30, charisma:30 }, effect:"apex" }
     ],
 
     dialogues: {
       born: {
-        hot:   ["よっしゃ、異世界だ！暴れるぞ！", "最高の人生にしてやるぜ！"],
-        cool:  ["…ここが新しい世界か。悪くない", "状況把握から始めよう"],
-        chill: ["わあ、広い草原〜のんびり行こう", "まずは美味しいもの食べたいな"],
-        bold:  ["この大陸、いつか俺が頂点に立つ", "フッ、面白い盤面じゃないか"]
+        hot:   ["よっしゃ！この町で一番強くなるぜ！", "まずは体を鍛えようぜ！"],
+        cool:  ["…ここが俺の育つ町か。計画的に学ぼう", "力を蓄える時期だな"],
+        chill: ["わあ、にぎやかな町〜みんなで遊ぼうよ", "まずはおやつ食べたいな〜"],
+        bold:  ["いつかこの大陸を俺が動かしてやる", "フッ、ここから成り上がってやるぜ"]
       },
-      town_train: {
-        hot:   ["はぁっ！まだまだ鍛えるぞ！", "新しい技の感覚を掴んだぜ！"],
-        cool:  ["型を崩すな…次の一撃だ", "無駄な動きを削ぎ落とす"],
-        chill: ["よいしょ、無理せずコツコツと", "素振りしたらお腹すいたな〜"],
-        bold:  ["強さこそが全てを従える", "雑魚に遅れは取らん"]
+      train: {
+        hot:   ["はぁっ！もう一本お願いします師匠！", "腕が鳴るぜ！"],
+        cool:  ["基礎を疎かにするな…次は魔力制御だ", "着実に伸びているな"],
+        chill: ["ふぅ〜がんばった！ちょっと休憩〜", "みんなと一緒だと楽しいね"],
+        bold:  ["この力でライバルどもをねじ伏せる", "もっと強い力を手に入れるぞ"]
       },
-      town_study: {
-        hot:   ["なるほど！魔法の理屈が分かってきた！", "頭も鍛えて最強になるぜ！"],
-        cool:  ["古文書に面白い術式があるな", "知識は剣より鋭い武器になる"],
-        chill: ["ふむふむ、この魔導書わかりやすい", "図書館って落ち着くなあ"],
-        bold:  ["国の歴史と弱点を把握しておくか", "支配者に教養は不可欠だ"]
+      outlaw: {
+        hot:   ["おい、そこの兄貴！俺にも一仕事くれよ！", "力比べなら負けねぇぜ！"],
+        cool:  ["裏社会のルールも知っておくべきだな", "使える手はすべて使う"],
+        chill: ["わわ、海賊さんって意外と優しいね〜", "宝の地図ってほんとにあるの？"],
+        bold:  ["いずれこの一味、俺が乗っ取ってやる", "綺麗事だけじゃ生き残れん"]
       },
-      town_rest: {
-        hot:   ["うめぇ！酒場の肉は最高だ！", "よし、体力全回復だぜ！"],
-        cool:  ["たまの休息も任務のうちだ", "静かな一杯が沁みるな"],
-        chill: ["ふわぁ…昼寝日和だねぇ", "ここのお茶、ちょうどいい温度〜"],
-        bold:  ["酒場ほど情報が集まる場所はない", "今宵の勝利に乾杯だ"]
+      flee: {
+        hot:   ["くそっ、ここは一旦退くぜ！"],
+        cool:  ["…分が悪い。戦略的撤退だ"],
+        chill: ["ひゃああ！ムリムリ！逃げろー！！"],
+        bold:  ["チッ…今は退くが、次は覚悟しろ！"]
       },
-      buy: {
-        hot:   ["{item}ゲット！早く試したいぜ！", "こいつが俺の新しい相棒だ！"],
-        cool:  ["{item}か…手によく馴染む", "いい装備を手に入れた"],
-        chill: ["わーい、{item}買っちゃった！", "これで旅も安心だね〜"],
-        bold:  ["{item}…俺に相応しい逸品だ", "金は力に変えてこそ価値がある"]
-      },
-      rare: {
-        hot:   ["すげぇ！！伝説の{item}を見つけたぞ！！", "なんだこの輝きは…最強だ！"],
-        cool:  ["これは…{item}。歴史に名を残す逸品だ", "途方もない魔力を感じるな"],
-        chill: ["えっ！？キラキラの{item}拾っちゃった！", "これ、すっごく珍しいやつだよね！"],
-        bold:  ["フハハ！{item}が俺を選んだか！", "天運は完全に我にあり！"]
-      },
-      pray: {
-        hot:   ["神よ、みんなの無事を頼むぜ！", "教会に来ると気が引き締まるな！"],
-        cool:  ["…静かに祈りを捧げよう", "心が澄み渡っていくな"],
-        chill: ["神様、今日も平和でありますように〜", "教会の鐘の音、癒やされるなあ"],
-        bold:  ["神の法則すら見極めてみせる", "祈りもまた力のうちだ"]
-      },
-      guild: {
-        hot:   ["ギルド依頼完了！いい仕事したぜ！", "次のデカい依頼はどこだ！"],
-        cool:  ["依頼達成。報酬を受け取ろう", "ギルドの評価も上がってきたな"],
-        chill: ["おつかい完了〜みんな喜んでたよ", "ギルドって賑やかで楽しいね"],
-        bold:  ["ギルドの名声も俺のものだ", "最高ランクまで一気に駆け上がる"]
-      },
-      dungeon_clear: {
-        hot:   ["迷宮ゴール到達！お宝ざくざくだぜ！", "やったな！見事完全踏破だ！"],
-        cool:  ["ゴール確認。無事踏破完了だ", "収穫は上々だな"],
-        chill: ["わーいゴールだぁ！帰って休もう〜", "迷宮探検ドキドキしたね！"],
-        bold:  ["この迷宮も俺の庭同然よ！", "最奥の宝、確かに頂戴した"]
-      },
-      classup: {
-        hot:   ["うおお！【{job}】に覚醒したぜ！", "新しい技と魔法が溢れてくる！！"],
-        cool:  ["これが【{job}】の境地か…", "一つ上の領域へ至ったな"],
-        chill: ["えへへ、【{job}】になれちゃった", "なんだか服が豪華になったね！"],
-        bold:  ["見ろ！【{job}】の誕生だ！", "王座へまた一歩近づいたな"]
+      win: {
+        hot:   ["やったぜ！！俺の勝ちだ！"],
+        cool:  ["決着だな。問題ない"],
+        chill: ["ふう〜勝てちゃった！よかった〜"],
+        bold:  ["フハハ！この程度、造作もない！"]
       },
       rival_win: {
-        hot:   ["{target}！いい勝負だったぜ！", "俺の勝ちだ！またやろうな！"],
-        cool:  ["{target}、まだ俺には届かないな", "実力差は明白だ"],
-        chill: ["勝っちゃった〜{target}も強いね", "またお茶でも飲みながら話そうよ"],
-        bold:  ["{target}よ、俺の踏み台になれ！", "ハハハ！器が違うのだよ"]
+        hot:   ["{target}！いい勝負だったぜ！またな！"],
+        cool:  ["{target}、まだ俺には届かないな"],
+        chill: ["勝っちゃった〜{target}も強いね！"],
+        bold:  ["{target}よ、俺の踏み台になれ！"]
       },
       rival_lose: {
-        hot:   ["くそっ、{target}…次は絶対勝つ！", "燃えてきた！もっと鍛えるぞ！"],
-        cool:  ["…{target}、見事な一撃だ", "次は同じ手は食わない"],
-        chill: ["あちゃー、{target}強すぎ〜", "まいったな、教会で休んでこよっと"],
-        bold:  ["屈辱だ…{target}、覚えておけ！", "この借り、必ず倍にして返す"]
+        hot:   ["くそっ、{target}…次は絶対勝つ！"],
+        cool:  ["…{target}、見事だ。次は負けない"],
+        chill: ["あちゃー、{target}強すぎ〜"],
+        bold:  ["屈辱だ…{target}、覚えておけ！"]
       },
-      boss: {
-        hot:   ["強敵撃破！俺に敵なしだ！", "ふぅ、やりごたえがあったぜ！"],
-        cool:  ["脅威を排除した", "大物だったが、詰めが甘いな"],
-        chill: ["ふう〜びっくりしたぁ…勝てた！", "お宝いっぱい落ちてる〜"],
-        bold:  ["俺の武名を上げる良い獲物だ", "この程度、朝飯前よ"]
-      },
-      dragon_win: {
-        hot:   ["やったぞ！！古龍を倒した！！", "伝説の始まりだあああ！！"],
-        cool:  ["古龍討伐完了。…手が震えるな", "神話に名を刻んだか"],
-        chill: ["すごい！ドラゴン倒せちゃった！", "みんな喜んでくれるかな〜"],
-        bold:  ["龍すら俺にひれ伏したか！", "我が名よ、大陸中に響き渡れ！"]
-      },
-      dragon_lose: {
-        hot:   ["ぐっ…化け物め！必ずリベンジする！", "熱い…教会で回復して出直すぞ！"],
-        cool:  ["…桁違いだ。今は撤退する", "次の対策を練らねばな"],
-        chill: ["ひゃああ！焦げちゃう〜逃げろー！", "さすがに大きすぎたね…"],
-        bold:  ["チッ…古龍め、次は首を刎ねてやる", "一時撤退だ！"]
-      },
-      conquer: {
-        hot:   ["この地は俺たちがいただくぜ！", "国の旗を掲げろ！！"],
-        cool:  ["戦線を押し上げた。次へ進む", "制圧完了だ"],
-        chill: ["ここもみんなの町になるんだね", "平和になるといいなあ"],
-        bold:  ["地図を俺の色に塗り替えてやる！", "領土拡大！素晴らしい眺めだ"]
-      },
-      god: {
-        hot:   ["空が光った！？神の法則が動いたのか！", "おおっ、不思議な風が吹いてるぜ！"],
-        cool:  ["…世界の理（ことわり）が揺らいだな", "神の気まぐれか…見届けよう"],
-        chill: ["わあ、空からキラキラが降ってきた〜", "世界って不思議だねえ"],
-        bold:  ["神の法則か…ならばそれも利用するまで", "時代が動く音がするな"]
-      },
-      old: {
-        hot:   ["へへっ、まだまだ現役だぜ…たぶんな", "いい人生だった、最後まで走り抜くぞ"],
-        cool:  ["ずいぶん遠くまで歩いたものだ", "そろそろ次世代に託す頃合いか"],
-        chill: ["陽だまりが気持ちいい歳になったね", "たくさんの思い出ができたなあ"],
-        bold:  ["我が覇道に一片の悔いなし", "この伝説、次の代へ刻みつけてやる"]
-      },
-      death: {
-        hot:   ["最高の冒険だったぜ…また次の世界で！"],
-        cool:  ["…静かな終わりだ。悪くない人生だった"],
-        chill: ["みんなありがとう…おやすみなさい…"],
-        bold:  ["我が魂は不滅だ…次世代でまた覇を唱えん"]
+      cheat_awake: {
+        hot:   ["うおお！【{cheat}】が俺の中で目覚めたぜ！！"],
+        cool:  ["これが俺の異能【{cheat}】か…面白い"],
+        chill: ["わあ！【{cheat}】だって！これすごいのかな？"],
+        bold:  ["見ろ！【{cheat}】の力…時代は俺のものだ！"]
       }
     }
   };
@@ -325,6 +214,14 @@
   window.GAME_UTIL = {
     pick: arr => arr[Math.floor(Math.random() * arr.length)],
     randInt: (lo, hi) => Math.floor(Math.random() * (hi - lo + 1)) + lo,
-    clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+    clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
+    // 強さランク（★1〜★5）を直感的に算出
+    calcTier(power) {
+      if (power >= 150) return 5;
+      if (power >= 95)  return 4;
+      if (power >= 55)  return 3;
+      if (power >= 28)  return 2;
+      return 1;
+    }
   };
 })();
