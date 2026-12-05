@@ -4,7 +4,6 @@
   const DATA = window.GAME_DATA;
 
   const W = 512, H = 512, TS = 8, CH = 32, CP = CH * TS, NC = W / CH;
-  // 0:深海, 1:浅海, 2:砂浜, 3:草原, 4:森, 5:山, 6:雪山, 7:溶岩・焦土(歩けるが熱い)
   const WALK = [0, 0, 1, 1, 1, 0, 0, 1];
   const TC = ["#1f4a9c", "#2f6fd0", "#e6d28a", "#4fa84f", "#3f8f3f", "#7d7d8c", "#f2f6fa", "#59373a"];
 
@@ -65,7 +64,7 @@
       }
     }
     if (t === 6) { sp("#c8d4e4", 5); sp("#dfe8f4", 3); }
-    if (t === 7) { sp("#3b2329", 6); sp("#e04a2b", 3); sp("#ffaa33", 1); } // 火山・隕石の焦土
+    if (t === 7) { sp("#3b2329", 6); sp("#e04a2b", 3); sp("#ffaa33", 1); }
     return c;
   }
   const TV = TC.map((_, t) => [0, 1, 2].map(v => mkTile(t, v)));
@@ -79,6 +78,7 @@
       let landmarks = [];
       let relations = {};
       let mmBaseImage = null;
+      let activeContinent = false;
 
       const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
       const nationById = id => DATA.nations.find(n => n.id === id);
@@ -125,7 +125,6 @@
         invalidateArea(cx, cy, rad + 4);
       }
 
-      // 隕石・火山噴火による地形焦土化（歩ける溶岩・焦土地帯を作成）
       function scorchTerrain(cx, cy, rad) {
         const r2 = rad * rad;
         for (let dy = -rad; dy <= rad; dy++) {
@@ -153,12 +152,9 @@
             if (ow) {
               const nat = nationById(ow);
               if (nat) {
-                const nr = parseInt(nat.color.slice(1, 3), 16);
-                const ng = parseInt(nat.color.slice(3, 5), 16);
-                const nb = parseInt(nat.color.slice(5, 7), 16);
-                r = (r * 0.58 + nr * 0.42) | 0;
-                g = (g * 0.58 + ng * 0.42) | 0;
-                b = (b * 0.58 + nb * 0.42) | 0;
+                r = (r * 0.58 + parseInt(nat.color.slice(1, 3), 16) * 0.42) | 0;
+                g = (g * 0.58 + parseInt(nat.color.slice(3, 5), 16) * 0.42) | 0;
+                b = (b * 0.58 + parseInt(nat.color.slice(5, 7), 16) * 0.42) | 0;
               }
             }
             const o = (py * 128 + px) * 4;
@@ -168,7 +164,8 @@
         mmBaseImage = im;
       }
 
-      function generate(sd) {
+      function generateContinent(sd) {
+        activeContinent = true;
         seed = (Number(sd) || (Math.random() * 1e6 | 0)) >>> 0;
         CC.clear();
         OWNER.fill(0);
@@ -185,7 +182,6 @@
           }
         }
 
-        // 5国家の王都＋近郊の町・ギルド・教会を配置
         const anchors = [[160, 170], [340, 165], [165, 345], [345, 340], [256, 250]];
         DATA.nations.forEach((n, i) => {
           const [ax, ay] = anchors[i];
@@ -216,13 +212,11 @@
         placeRandom("village", "辺境の村", 8);
         placeRandom("dungeon", "古代迷宮", 8);
         placeRandom("bandit",  "山賊砦",   5);
-        placeRandom("volcano", "紅蓮火山", 3, 5); // 火山は周囲を焦土に
+        placeRandom("volcano", "紅蓮火山", 3, 5);
 
         relations = {};
         for (let i = 1; i <= 5; i++) {
-          for (let j = i + 1; j <= 5; j++) {
-            relations[relKey(i, j)] = "neutral";
-          }
+          for (let j = i + 1; j <= 5; j++) relations[relKey(i, j)] = "neutral";
         }
         relations[relKey(1, 4)] = "ally";
         relations[relKey(3, 5)] = "war";
@@ -245,7 +239,6 @@
             const wx = cx * CH + tx, wy = cy * CH + ty;
             const idx = wy * W + wx;
             ctx.drawImage(TV[T[idx]][(hash(wx, wy, 7) * 3) | 0], tx * TS, ty * TS);
-
             const ow = OWNER[idx];
             if (ow) {
               const nat = nationById(ow);
@@ -261,16 +254,12 @@
             }
           }
         }
-
         for (const lm of landmarks) {
           if ((lm.x >> 5) === cx && (lm.y >> 5) === cy) {
             const spr = window.SPRITES?.LANDMARK_CANVAS?.[lm.type];
-            if (spr) {
-              ctx.drawImage(spr, (lm.x & 31) * TS - 4, (lm.y & 31) * TS - 4, 16, 16);
-            }
+            if (spr) ctx.drawImage(spr, (lm.x & 31) * TS - 4, (lm.y & 31) * TS - 4, 16, 16);
           }
         }
-
         CC.set(key, c);
         if (CC.size > 96) CC.delete(CC.keys().next().value);
         return c;
@@ -289,111 +278,89 @@
       function getState() {
         return {
           W, H, TS, CH, CP, NC,
-          seed, T, OWNER, landmarks, relations,
+          seed,
+          isTown: false,
+          T, OWNER, landmarks, relations,
           getChunk, isWalkable, findNearestLand,
           getMinimapBase: () => mmBaseImage,
           computeNationAreas
         };
       }
 
-      // 隕石落下（神の法則イベントから呼ばれる）
+      // Sec1/Sec4なら町マップへ委譲、Sec2/Sec3なら大陸マップを生成
+      k.on('world:generate', ({ seed: sd, forceContinent } = {}) => {
+        const sReq = {};
+        k.emit('sim:query', sReq);
+        const sec = sReq.result?.section || 1;
+        if (forceContinent || sec === 2 || sec === 3) {
+          generateContinent(sd);
+        } else {
+          activeContinent = false;
+          k.emit('town:generate', { seed: sd });
+        }
+      });
+
+      k.on('continent:generate', ({ seed: sd } = {}) => generateContinent(sd));
+
       k.on('world:dropMeteor', ({ x, y }) => {
+        if (!activeContinent) return;
         const pos = findNearestLand(x, y, 60);
         scorchTerrain(pos.x, pos.y, 4);
-        const existing = landmarks.filter(l => l.type === "meteor");
-        if (existing.length >= 4) {
-          const rm = existing[0];
-          landmarks = landmarks.filter(l => l.id !== rm.id);
-          invalidateArea(rm.x, rm.y, 6);
-        }
-        landmarks.push({
-          id: `meteor_${Date.now()}`,
-          type: "meteor",
-          name: "星鉄の隕石跡",
-          x: pos.x,
-          y: pos.y,
-          nationId: OWNER[pos.y * W + pos.x],
-          looted: false
-        });
+        landmarks.push({ id: `meteor_${Date.now()}`, type: "meteor", name: "星鉄の隕石跡", x: pos.x, y: pos.y, nationId: OWNER[pos.y * W + pos.x], looted: false });
         invalidateArea(pos.x, pos.y, 6);
         rebuildMinimapBase();
         k.emit('world:territoryChanged', { areas: computeNationAreas(), relations });
       });
 
-      // 火山噴火（周囲を少し焦土化）
       k.on('world:eruptVolcano', ({ x, y }) => {
+        if (!activeContinent) return;
         scorchTerrain(x, y, 7);
         rebuildMinimapBase();
         k.emit('world:territoryChanged', { areas: computeNationAreas(), relations });
       });
 
       k.on('world:conquer', ({ x, y, radius, nationId }) => {
+        if (!activeContinent) return;
         paintCircleOwner(x, y, radius || 12, nationId);
-        for (const lm of landmarks) {
-          if (Math.hypot(lm.x - x, lm.y - y) <= (radius || 12) && lm.type !== "capital") {
-            lm.nationId = nationId;
-          }
-        }
         rebuildMinimapBase();
         k.emit('world:territoryChanged', { areas: computeNationAreas(), relations });
       });
 
       k.on('world:setRelation', ({ a, b, state }) => {
+        if (!activeContinent) return;
         relations[relKey(a, b)] = state;
         k.emit('world:territoryChanged', { areas: computeNationAreas(), relations });
       });
 
       k.on('world:peaceAll', () => {
-        for (const key of Object.keys(relations)) {
-          if (relations[key] === "war") relations[key] = "neutral";
-        }
+        if (!activeContinent) return;
+        for (const key of Object.keys(relations)) if (relations[key] === "war") relations[key] = "neutral";
         k.emit('world:territoryChanged', { areas: computeNationAreas(), relations });
       });
 
-      k.on('world:generate', ({ seed: sd } = {}) => generate(sd));
-      k.on('world:query', req => { req.result = getState(); });
+      k.on('world:query', req => {
+        if (activeContinent) req.result = getState();
+      });
 
       k.on('save:collect', ({ data }) => {
-        const comp = [];
-        for (let py = 0; py < 128; py++) {
-          let row = "";
-          for (let px = 0; px < 128; px++) row += OWNER[(py * 4 + 2) * W + (px * 4 + 2)];
-          comp.push(row);
-        }
-        const meteors = landmarks.filter(l => l.type === "meteor");
-        data.world = { seed, relations, ownerMap: comp, meteors };
+        const wReq = {};
+        k.emit('world:query', wReq);
+        const cur = wReq.result;
+        data.world = { seed: cur?.seed || seed, isTown: Boolean(cur?.isTown) };
       });
 
       k.on('save:restore', ({ data }) => {
         if (!data.world || !data.world.seed) {
-          generate();
+          activeContinent = false;
+          k.emit('town:generate', {});
           return;
         }
-        generate(data.world.seed);
-        if (data.world.relations) relations = data.world.relations;
-        if (Array.isArray(data.world.meteors)) {
-          for (const m of data.world.meteors) {
-            scorchTerrain(m.x, m.y, 4);
-            landmarks.push(m);
-          }
+        if (data.world.isTown) {
+          activeContinent = false;
+          k.emit('town:generate', { seed: data.world.seed });
+        } else {
+          generateContinent(data.world.seed);
         }
-        if (Array.isArray(data.world.ownerMap) && data.world.ownerMap.length === 128) {
-          for (let py = 0; py < 128; py++) {
-            const row = data.world.ownerMap[py];
-            for (let px = 0; px < 128; px++) {
-              const ow = Number(row[px]) || 0;
-              for (let dy = 0; dy < 4; dy++) {
-                for (let dx = 0; dx < 4; dx++) {
-                  const idx = (py * 4 + dy) * W + (px * 4 + dx);
-                  OWNER[idx] = WALK[T[idx]] ? ow : 0;
-                }
-              }
-            }
-          }
-          CC.clear();
-          rebuildMinimapBase();
-        }
-        k.emit('world:ready', getState());
       });
     }
   });
