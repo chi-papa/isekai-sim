@@ -15,7 +15,9 @@
 
       const els = {
         sec: $('ui-sec'),
-        turn: $('ui-turn'),
+        actNum: $('ui-act-num'),
+        questBar: $('ui-quest-bar'),
+        questTxt: $('ui-quest-txt'),
         powerBar: $('ui-power-bar'),
         rosterBar: $('ui-roster-bar'),
         ticker: $('ui-ticker'),
@@ -38,13 +40,23 @@
         seedVal: $('ui-seed-val'),
         inputSeed: $('input-seed'),
         logList: $('ui-log-list'),
+        // 会話イベントモーダル
+        modalEvent: $('modal-event'),
+        evTag: $('ev-tag'),
+        evTitle: $('ev-title'),
+        evFace: $('ev-face'),
+        evSpeaker: $('ev-speaker'),
+        evText: $('ev-text'),
+        evResult: $('ev-result'),
+        evActions: $('ev-actions'),
+        // ガチャモーダル
         modalGacha: $('modal-gacha'),
         childResult: $('ui-child-result'),
         gachaRarity: $('ui-gacha-rarity'),
         gachaName: $('ui-gacha-name'),
         gachaDesc: $('ui-gacha-desc'),
         btnRollCheat: $('btn-roll-cheat'),
-        btnFinishSec1: $('btn-finish-sec1'),
+        btnFinishGacha: $('btn-finish-gacha'),
         toast: $('ui-toast'),
         drawers: [...document.querySelectorAll('.drawer')],
         spdBtns: [...document.querySelectorAll('.spd-btn')]
@@ -52,6 +64,7 @@
 
       let simCache = null;
       let worldCache = null;
+      let storyCache = null;
       let lawLogCache = [];
       let paused = false;
       let toastTimer = null;
@@ -66,6 +79,10 @@
       function ensureWorld() {
         if (!worldCache) { const req = {}; k.emit('world:query', req); if (req.result) worldCache = req.result; }
         return worldCache;
+      }
+      function ensureStory() {
+        if (!storyCache) { const req = {}; k.emit('story:query', req); if (req.result) storyCache = req.result; }
+        return storyCache;
       }
 
       function alignLabel(val) {
@@ -109,6 +126,64 @@
         }
       }
 
+      // ===== ストーリー＆サブイベント会話モーダル再生 =====
+      function runEventModal(ev) {
+        closeDrawers();
+        const cast = window.SEC1_STORY?.CAST || {};
+        const lines = ev.lines || [];
+        let lineIdx = 0;
+
+        setText(els.evTag, ev.tag || "イベント");
+        if (els.evTag) els.evTag.className = `ev-tag${ev.isSub ? " sub" : ""}`;
+        setText(els.evTitle, ev.title || "");
+        els.evResult?.classList.add('hidden');
+        els.modalEvent?.classList.remove('hidden');
+
+        function drawSpeaker(spKey) {
+          const main = ensureSim()?.heroes?.[0];
+          const c = cast[spKey] || { name: "住民", job: "warrior_app", rank: 0 };
+          const dispName = spKey === "hero" && main ? main.name : c.name;
+          const jobId = spKey === "hero" && main ? main.jobId : c.job;
+          setText(els.evSpeaker, dispName);
+          if (els.evFace && window.SPRITES) {
+            const ctx = els.evFace.getContext('2d');
+            ctx.clearRect(0, 0, 12, 12);
+            const spr = window.SPRITES.getJobSprite(jobId, spKey === "hero" ? undefined : c.rank, {
+              ring: spKey === "hero" ? window.SPRITES.MK.ally : "#ffd400"
+            });
+            ctx.drawImage(spr, 0, 0);
+          }
+        }
+
+        function renderLine() {
+          const item = lines[lineIdx] || { sp: "hero", text: "" };
+          drawSpeaker(item.sp);
+          setText(els.evText, item.text);
+          els.evActions.innerHTML = '';
+
+          if (lineIdx < lines.length - 1) {
+            const nextBtn = document.createElement('button');
+            nextBtn.className = 'primary full-btn';
+            nextBtn.textContent = `つぎへ ▶ (${lineIdx + 1}/${lines.length})`;
+            nextBtn.addEventListener('click', () => { lineIdx++; renderLine(); });
+            els.evActions.appendChild(nextBtn);
+          } else {
+            // 最後のセリフ → 選択肢ボタンを表示
+            (ev.choices || []).forEach(ch => {
+              const btn = document.createElement('button');
+              btn.className = 'ev-choice-btn';
+              btn.innerHTML = `${ch.label}${ch.hint ? `<small>${ch.hint}</small>` : ''}`;
+              btn.addEventListener('click', () => {
+                els.modalEvent?.classList.add('hidden');
+                k.emit('event:choose', { evType: ev.evType, evId: ev.evId, choice: ch });
+              });
+              els.evActions.appendChild(btn);
+            });
+          }
+        }
+        renderLine();
+      }
+
       function renderPowerBar() {
         const w = ensureWorld();
         if (!w || !els.powerBar) return;
@@ -130,14 +205,24 @@
         }
       }
 
+      function renderStoryHUD() {
+        const st = ensureStory();
+        const sim = ensureSim();
+        if (!st) return;
+        const sec = sim?.section || 1;
+        setText(els.sec, sec === 1 ? "Sec1 幼少期" : "Sec2 冒険者(大陸)");
+        setText(els.actNum, sec === 1 ? `第${Math.min(7, st.act)}幕 / 7` : "旅立ち済");
+        if (els.questBar) {
+          els.questBar.classList.toggle('hidden', sec !== 1);
+          setText(els.questTxt, st.navText || "");
+        }
+      }
+
       function renderRosterAndFocus() {
         const s = ensureSim();
         if (!s || !Array.isArray(s.heroes)) return;
-        const { section, turn, maxTurn, heroes, focusIdx } = s;
-
-        setText(els.sec, section === 1 ? "Sec1 幼少期" : "Sec2 冒険者(準備)");
-        const rem = Math.max(0, Math.ceil(maxTurn - turn));
-        setText(els.turn, section === 1 ? `成人まであと${rem}期` : "Sec1修了済");
+        const { section, heroes, focusIdx } = s;
+        renderStoryHUD();
 
         if (els.rosterBar) {
           els.rosterBar.innerHTML = '';
@@ -194,6 +279,7 @@
 
       function renderStatusDrawer() {
         const s = ensureSim();
+        const st = ensureStory();
         if (!els.statusBody) return;
         const h = s?.heroes?.[s.focusIdx];
         if (!h) return;
@@ -207,10 +293,23 @@
 
         const cheatHtml = h.cheat
           ? `<span class="rare-${h.cheat.rarity}">[${h.cheat.rarity}] ${h.cheat.name}</span><div style="font-size:10px;color:var(--sub)">${h.cheat.desc}</div>`
-          : `<span style="color:var(--sub)">幼少期修了時のガチャで覚醒します</span>`;
+          : `<span style="color:var(--sub)">第7幕クライマックスで覚醒します</span>`;
 
-        const skillsHtml = (h.skills || []).map(x => `<span class="skill-pill">⚔️${x}</span>`).join('') || '<span style="color:var(--sub)">なし</span>';
-        const spellsHtml = (h.spells || []).map(x => `<span class="magic-pill">✨${x}</span>`).join('') || '<span style="color:var(--sub)">なし</span>';
+        const skillsHtml = (h.skills || []).map(x => `<span class="skill-pill">⚔️${x}</span>`).join('');
+        const spellsHtml = (h.spells || []).map(x => `<span class="magic-pill">✨${x}</span>`).join('');
+
+        // 人間関係（絆）一覧
+        const bondLabels = [
+          ["father", "父・ガルド"], ["mother", "母・ミナ"], ["edward", "エドワード先生"],
+          ["toma", "親友・トマ"], ["lily", "友達・リリィ"],
+          ["leon", "ライバル・レオン"], ["crow", "ライバル・クロウ"], ["sera", "ライバル・セラ"]
+        ];
+        const bonds = st?.bonds || {};
+        const bondHtml = bondLabels.map(([key, label]) => {
+          const v = Math.min(5, Math.ceil((bonds[key] || 0) / 2));
+          const hearts = "♥".repeat(v) + "♡".repeat(5 - v);
+          return `<div class="bond-row"><span>${label}</span><span class="bond-hearts">${hearts}</span></div>`;
+        }).join('');
 
         els.statusBody.innerHTML =
           `<div class="card-box stat-hero">` +
@@ -223,14 +322,10 @@
             `</div>` +
           `</div>` +
           `<div class="card-box">` +
-            `<div style="font-size:10px;color:var(--sub);margin-bottom:4px">攻撃傾向</div>` +
             `<div class="grid-3">` +
               `<div class="mini-stat-box"><span>物理攻撃</span><b>⚔️${h.physAtk}</b></div>` +
               `<div class="mini-stat-box"><span>魔法攻撃</span><b>✨${h.magAtk}</b></div>` +
               `<div class="mini-stat-box"><span>闇・奇襲</span><b>🌑${h.darkAtk}</b></div>` +
-            `</div>` +
-            `<div style="font-size:10px;color:var(--sub);margin:6px 0 4px">防御・耐性</div>` +
-            `<div class="grid-3">` +
               `<div class="mini-stat-box"><span>耐肉体</span><b>🛡️${h.physDef}</b></div>` +
               `<div class="mini-stat-box"><span>耐魔法</span><b>💠${h.magDef}</b></div>` +
               `<div class="mini-stat-box"><span>耐闇・状態</span><b>✝️${h.darkDef}</b></div>` +
@@ -249,9 +344,11 @@
           `<div class="card-box">` +
             `<div><b>✨ チート能力</b>：${cheatHtml}</div>` +
             `<div style="margin-top:4px"><b>装備</b>：${h.weapon ? `${h.weapon.icon}${h.weapon.name}` : "素手"} ／ ${h.armor ? `${h.armor.icon}${h.armor.name}` : "旅服"}</div>` +
+            `<div class="pill-list">${skillsHtml}${spellsHtml}</div>` +
           `</div>` +
           `<div class="card-box">` +
-            `<div><b>技・魔法</b><div class="pill-list">${skillsHtml}${spellsHtml}</div></div>` +
+            `<div style="font-weight:800;color:var(--gold);margin-bottom:4px">💞 町の人々との絆（サブ達成: ${st?.doneSubs?.length || 0}/${st?.totalSubs || 24}）</div>` +
+            bondHtml +
           `</div>`;
 
         const cv = $('st-cv');
@@ -263,10 +360,8 @@
 
       buildOrderMenus();
 
-      onClick('btn-order', () => {
-        buildOrderMenus();
-        if (toggleDrawer('drawer-order')) renderRosterAndFocus();
-      });
+      onClick(els.questBar, () => k.emit('sim:goToObjective'));
+      onClick('btn-order', () => { buildOrderMenus(); if (toggleDrawer('drawer-order')) renderRosterAndFocus(); });
       const openStatus = () => { if (toggleDrawer('drawer-status')) renderStatusDrawer(); };
       onClick('btn-status', openStatus);
       onClick(els.focusCard, openStatus);
@@ -318,32 +413,34 @@
       onClick('btn-new-world', () => { closeDrawers(); k.emit('world:generate', {}); });
       onClick('btn-save-now', () => k.emit('save:request', { silent: false }));
       onClick('btn-hard-reset', () => {
-        if (confirm('幼少期から新しくやり直しますか？')) { closeDrawers(); k.emit('save:clearAll'); }
+        if (confirm('幼少期・第1幕からやり直しますか？')) { closeDrawers(); k.emit('save:clearAll'); }
       });
 
-      // セクション1修了ガチャ操作
+      // 第7幕チートガチャ操作
       onClick('btn-roll-cheat', () => k.emit('sec1:rollCheat'));
-      onClick('btn-finish-sec1', () => {
+      onClick('btn-finish-gacha', () => {
         els.modalGacha?.classList.add('hidden');
-        k.emit('sec1:complete');
+        k.emit('story:gachaFinished');
       });
 
       k.on('world:ready', w => { worldCache = w; setText(els.seedVal, w.seed); renderPowerBar(); });
       k.on('world:territoryChanged', () => renderPowerBar());
       k.on('sim:updated', s => { simCache = s; renderRosterAndFocus(); });
+      k.on('story:updated', st => { storyCache = st; renderStoryHUD(); });
+      k.on('event:open', ev => runEventModal(ev));
       k.on('god:lawUpdated', ({ lawLog }) => { lawLogCache = lawLog || []; });
 
       k.on('sec1:readyForGacha', ({ hero }) => {
         const al = alignLabel(hero.align);
         els.childResult.innerHTML =
-          `<b>${hero.name}</b>の幼少期が終わりました！<br>` +
+          `<b>${hero.name}</b>の魂が星落としの光と共鳴した！<br>` +
           `物攻:${hero.physAtk} / 魔攻:${hero.magAtk} / 闇:${hero.darkAtk} ／ 人望:${hero.charm} / カリスマ:${hero.charisma}（${al.text}）`;
         setText(els.gachaRarity, "???");
         els.gachaRarity.className = "gacha-rarity";
-        setText(els.gachaName, "運命のチート能力を覚醒させよう");
-        setText(els.gachaDesc, "全60種の中からランダムで1つ授かります");
+        setText(els.gachaName, "秘められたチート能力が目を覚ます…");
+        setText(els.gachaDesc, "全60種の中からランダムで1つ覚醒します");
         els.btnRollCheat?.classList.remove('hidden');
-        els.btnFinishSec1?.classList.add('hidden');
+        els.btnFinishGacha?.classList.add('hidden');
         els.modalGacha?.classList.remove('hidden');
       });
 
@@ -353,7 +450,7 @@
         setText(els.gachaName, cheat.name);
         setText(els.gachaDesc, `${cheat.desc}（成人職：【${jobName(hero.jobId)}】）`);
         els.btnRollCheat?.classList.add('hidden');
-        els.btnFinishSec1?.classList.remove('hidden');
+        els.btnFinishGacha?.classList.remove('hidden');
       });
 
       k.on('news:push', ({ text, type }) => {
