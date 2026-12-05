@@ -15,8 +15,8 @@
       let sim = null;
       let activeBattles = [];
       let dpr = 1;
-      let zoom = 4;
-      let S = 4;
+      let zoom = 3; // 町マップの建物と通りが見渡しやすい初期ズーム
+      let S = 3;
       let camX = 0, camY = 0;
       let followCamera = true;
       let blinkOn = true;
@@ -37,8 +37,9 @@
       function clampCam() {
         if (!world) return;
         const vw = cv.width / S, vh = cv.height / S;
-        camX = Math.max(0, Math.min(world.W * world.TS - vw, camX));
-        camY = Math.max(0, Math.min(world.H * world.TS - vh, camY));
+        const maxW = world.W * world.TS, maxH = world.H * world.TS;
+        camX = maxW <= vw ? (maxW - vw) / 2 : Math.max(0, Math.min(maxW - vw, camX));
+        camY = maxH <= vh ? (maxH - vh) / 2 : Math.max(0, Math.min(maxH - vh, camY));
       }
 
       function setZoom(z) {
@@ -68,17 +69,18 @@
         const base = world.getMinimapBase();
         if (base) mx.putImageData(base, 0, 0);
         if (sim) {
+          const sx = 128 / world.W;
+          const sy = 128 / world.H;
           for (const h of sim.heroes) {
             if (!h.alive) continue;
             mx.fillStyle = h.isMain ? "#ffffff" : "#ffd400";
-            mx.fillRect((h.x >> 2) - 1, (h.y >> 2) - 1, h.isMain ? 3 : 2, h.isMain ? 3 : 2);
+            mx.fillRect(Math.round(h.x * sx) - 1, Math.round(h.y * sy) - 1, h.isMain ? 3 : 2, h.isMain ? 3 : 2);
           }
         }
       }
 
-      // ★1〜★5 強さランクバッジ＆ミニHPバー描画
       function drawStrengthTag(sx, sy, power, isDanger, hp, maxHp, isInBattle) {
-        if (zoom < 3) return;
+        if (zoom < 2) return;
         const tier = window.GAME_UTIL.calcTier(power);
         ctx.font = `800 ${Math.max(9, 2.3 * S)}px system-ui, sans-serif`;
         ctx.textAlign = "center";
@@ -98,7 +100,6 @@
         }
       }
 
-      // その場バトルの土煙・魔法陣エフェクト（60fpsでモクモク動く！）
       function drawActiveBattles(camPxX, camPxY, TS, now) {
         for (const bt of activeBattles) {
           if (bt.done) continue;
@@ -108,14 +109,12 @@
 
           ctx.save();
           if (bt.style === "mag" || bt.style === "dark") {
-            // 魔法・闇の激突リング
             ctx.strokeStyle = bt.style === "dark" ? "#c58bff" : "#55d6ff";
             ctx.lineWidth = 2.5 * dpr;
             ctx.beginPath();
             ctx.arc(sx, sy, (8 + Math.sin(p) * 3) * S, 0, Math.PI * 2);
             ctx.stroke();
           }
-          // モクモク土煙の雲を5個回転させる
           for (let i = 0; i < 5; i++) {
             const ang = p + (i * Math.PI * 2) / 5;
             const rad = (4.5 + Math.sin(p * 1.6 + i) * 2.5) * S;
@@ -127,13 +126,10 @@
             ctx.arc(px, py, r, 0, Math.PI * 2);
             ctx.fill();
           }
-          // ぶつかり合う火花
           ctx.fillStyle = "#ffe066";
           for (let i = 0; i < 4; i++) {
             const ang = -p * 1.8 + i * 1.57;
-            const fx = sx + Math.cos(ang) * 7 * S;
-            const fy = sy + Math.sin(ang) * 7 * S;
-            ctx.fillRect(fx, fy, 2.2 * dpr, 2.2 * dpr);
+            ctx.fillRect(sx + Math.cos(ang) * 7 * S, sy + Math.sin(ang) * 7 * S, 2.2 * dpr, 2.2 * dpr);
           }
           ctx.restore();
         }
@@ -154,14 +150,12 @@
           ctx.globalAlpha = Math.max(0, 1 - t);
 
           if (f.type === "ko") {
-            // ★やられエフェクト：吹き飛び回転＋白煙リング爆発！
             ctx.strokeStyle = "#ffffff";
             ctx.lineWidth = 3 * dpr;
             ctx.beginPath();
             ctx.arc(sx, sy, (4 + t * 22) * S, 0, Math.PI * 2);
             ctx.stroke();
 
-            // 放射状の白煙粒
             ctx.fillStyle = "rgba(255,255,255,0.85)";
             for (let i = 0; i < 8; i++) {
               const a = (Math.PI * 2 * i) / 8;
@@ -170,7 +164,6 @@
               ctx.fill();
             }
 
-            // 倒れたキャラ/モンスターが放物線でクルクル吹き飛ぶ
             if (f.sprite && window.SPRITES) {
               const spr = f.sprite.jobId
                 ? window.SPRITES.getJobSprite(f.sprite.jobId)
@@ -187,10 +180,8 @@
             ctx.strokeStyle = "#ffffff";
             ctx.lineWidth = 2.5 * dpr;
             ctx.beginPath();
-            ctx.moveTo(sx - 7 * S, sy - 6 * S);
-            ctx.lineTo(sx + 7 * S, sy + 6 * S);
-            ctx.moveTo(sx + 7 * S, sy - 6 * S);
-            ctx.lineTo(sx - 7 * S, sy + 6 * S);
+            ctx.moveTo(sx - 7 * S, sy - 6 * S); ctx.lineTo(sx + 7 * S, sy + 6 * S);
+            ctx.moveTo(sx + 7 * S, sy - 6 * S); ctx.lineTo(sx - 7 * S, sy + 6 * S);
             ctx.stroke();
           } else if (f.type === "magic" || f.type === "dark") {
             ctx.strokeStyle = f.color;
@@ -252,7 +243,6 @@
             shY = (Math.random() - 0.5) * 6 * dpr;
           }
 
-          // 最終スクリーン物理ピクセル基準で整列（ガタつき完全解消）
           const camPxX = Math.round(camX * S + shX);
           const camPxY = Math.round(camY * S + shY);
           const vw = cv.width / S, vh = cv.height / S;
@@ -276,16 +266,19 @@
           const t0 = Math.floor(camX / TS) - 3, t1 = Math.ceil((camX + vw) / TS) + 3;
           const u0 = Math.floor(camY / TS) - 3, u1 = Math.ceil((camY + vh) / TS) + 3;
 
-          if (zoom >= 3) {
-            ctx.font = `700 ${Math.max(10, 2.5 * S)}px system-ui, sans-serif`;
+          // ランドマーク名（町マップではズーム2以上で見やすく表示）
+          if (zoom >= (world.isTown ? 2 : 3)) {
+            ctx.font = `800 ${Math.max(10, 2.7 * S)}px system-ui, sans-serif`;
             ctx.textAlign = "center";
             for (const lm of world.landmarks) {
               if (lm.x < t0 || lm.x > t1 || lm.y < u0 || lm.y > u1) continue;
               const sx = (lm.x * TS + 4) * S - camPxX;
-              const sy = (lm.y * TS + 14) * S - camPxY;
-              ctx.fillStyle = "rgba(0,0,0,0.78)";
-              ctx.fillText(lm.name, sx + dpr, sy + dpr);
-              ctx.fillStyle = lm.type === "capital" ? "#ffe478" : lm.type === "bandit" ? "#ff8b94" : "#e8f0ff";
+              const sy = (lm.y * TS - 2) * S - camPxY;
+              const tw = ctx.measureText(lm.name).width + 8 * dpr;
+              const th = 14 * dpr;
+              ctx.fillStyle = "rgba(14, 12, 24, 0.78)";
+              ctx.fillRect(sx - tw / 2, sy - th + 3 * dpr, tw, th);
+              ctx.fillStyle = lm.type === "capital" || lm.type === "arena" ? "#ffe478" : (lm.type === "bandit" || lm.type === "pirate") ? "#ff9aa2" : "#e8f2ff";
               ctx.fillText(lm.name, sx, sy);
             }
           }
@@ -297,14 +290,12 @@
             const fightingSet = new Set();
             activeBattles.forEach(bt => { fightingSet.add(bt.a); fightingSet.add(bt.b); });
 
-            // 中立NPC
             for (const n of sim.npcs) {
               if (n.rx < t0 || n.rx > t1 || n.ry < u0 || n.ry > u1) continue;
               const spr = SP.getJobSprite(n.jobId, undefined, { ring: SP.MK.neutral });
               ctx.drawImage(spr, Math.round((n.rx * TS - 2) * S - camPxX), Math.round((n.ry * TS - 2) * S - camPxY), s12, s12);
             }
 
-            // モンスター（頭上に★ランク＋格上なら☠＋戦闘時HPバー）
             for (const m of sim.monsters) {
               if (!m.alive || m.rx < t0 || m.rx > t1 || m.ry < u0 || m.ry > u1) continue;
               const inB = fightingSet.has(m);
@@ -318,7 +309,6 @@
               drawStrengthTag(dx + (sz * S) / 2, dy - 2 * dpr, m.power, m.power > mainPow * 1.35, m.hp, m.maxHp, inB);
             }
 
-            // メイン1 ＋ ライバル3
             for (const h of sim.heroes) {
               if (h.rx < t0 || h.rx > t1 || h.ry < u0 || h.ry > u1) continue;
               const inB = fightingSet.has(h);
@@ -354,21 +344,20 @@
             }
           }
 
-          // 重なりバトルのモクモク土煙＆魔法陣をキャラの上に描画！
           drawActiveBattles(camPxX, camPxY, TS, now);
           drawFx(camPxX, camPxY, TS, dt);
 
           if (now - lastMmDraw > 200) { drawMinimap(); lastMmDraw = now; }
           const mw = 114;
-          vr.style.left = (camX / (W * TS)) * mw + "px";
-          vr.style.top = (camY / (H * TS)) * mw + "px";
-          vr.style.width = Math.min(mw, (vw / (W * TS)) * mw) + "px";
-          vr.style.height = Math.min(mw, (vh / (H * TS)) * mw) + "px";
+          const mapPxW = W * TS, mapPxH = H * TS;
+          vr.style.left = Math.max(0, (camX / mapPxW) * mw) + "px";
+          vr.style.top = Math.max(0, (camY / mapPxH) * mw) + "px";
+          vr.style.width = Math.min(mw, (vw / mapPxW) * mw) + "px";
+          vr.style.height = Math.min(mw, (vh / mapPxH) * mw) + "px";
         }
         requestAnimationFrame(frame);
       }
 
-      // 操作
       const pointers = new Map();
       let lastDist = 0, downX = 0, downY = 0, moved = false;
       const pDist = () => { const a = [...pointers.values()]; return Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); };
