@@ -4,41 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>異世界転生クロニクル 512</title>
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div id="app">
-  <!-- フルスクリーン 512×512 Canvas -->
   <canvas id="v"></canvas>
 
   <!-- 上部HUD -->
   <header class="top-hud">
     <div class="top-row">
       <div class="title-group">
-        <span class="gen-badge" id="ui-gen">第1代</span>
-        <span class="date-badge" id="ui-date">1年 春</span>
-        <span class="chapter-badge" id="ui-chapter">第1章</span>
+        <span class="sec-badge" id="ui-sec">Sec1 幼少期</span>
+        <span class="date-badge" id="ui-turn">残り12期</span>
       </div>
       <div class="top-btns">
-        <button id="btn-seed" title="シード値変更/コピー">🌱シード</button>
-        <button id="btn-power" title="勢力図">⚔️勢力</button>
-        <button id="btn-story" title="物語・殿堂">📖物語</button>
+        <button id="btn-seed">🌱シード</button>
+        <button id="btn-power">⚔️勢力</button>
         <button id="btn-zm">−</button>
         <button id="btn-zp">＋</button>
       </div>
     </div>
 
-    <!-- リアルタイム国家勢力バー -->
     <div class="power-bar" id="ui-power-bar"></div>
-
-    <!-- メイン1 ＋ ライバル3 切替タブ -->
     <nav class="roster-bar" id="ui-roster-bar"></nav>
   </header>
 
   <!-- 1行イベントティッカー -->
   <div class="ticker" id="btn-log">
     <span class="ticker-dot"></span>
-    <span class="ticker-txt" id="ui-ticker">神の法則のもと、新たな異世界が創造されました…</span>
+    <span class="ticker-txt" id="ui-ticker">幼少期が始まりました。町の暮らし方を選びましょう…</span>
   </div>
 
   <!-- RPG風イベントセリフ枠 -->
@@ -50,58 +44,58 @@
     </div>
   </div>
 
-  <!-- 左下：観察中キャラのコンパクトカード（タップで詳細ステータス） -->
+  <!-- 左下：観察中キャラのコンパクトカード -->
   <section class="focus-card" id="ui-focus-card">
     <div class="fc-head">
       <span class="role-pill" id="ui-role-pill">★主役</span>
       <b id="ui-name">---</b>
-      <span class="fc-age" id="ui-age">12歳</span>
+      <span class="fc-tier" id="ui-tier">★1</span>
     </div>
     <div class="fc-sub">
-      <span id="ui-job">戦士見習い</span>
-      <span id="ui-rank-tag" class="rank-pill r0">見習い</span>
-      <span id="ui-nation">無所属</span>
+      <span id="ui-job">町の子供</span>
+      <span id="ui-align-tag" class="align-pill">中庸</span>
+      <span id="ui-act">🏘️町</span>
     </div>
     <div class="fc-bars">
       <div class="mini-bar hp"><div id="ui-hp-fill"></div></div>
       <div class="mini-bar mp"><div id="ui-mp-fill"></div></div>
     </div>
     <div class="fc-stats">
-      <span id="ui-lv">Lv.1</span>
-      <span id="ui-pow">⚔️12</span>
-      <span id="ui-def">🛡️5</span>
-      <span id="ui-gold">💰150G</span>
+      <span id="ui-atk">⚔️10</span>
+      <span id="ui-def">🛡️8</span>
+      <span id="ui-chr">✨人望10</span>
+      <span id="ui-gold">💰50G</span>
     </div>
-    <div class="fc-life-bar"><div class="fc-life-fill" id="ui-life-fill"></div></div>
   </section>
 
-  <!-- 右下：128×128 ミニマップ -->
+  <!-- 右下：ミニマップ -->
   <div id="mw" title="タップでカメラ移動">
     <canvas id="mm" width="128" height="128"></canvas>
     <div id="vr"></div>
-    <button id="btn-recenter" class="recenter-btn" title="観察キャラへ追従復帰">🎯</button>
+    <button id="btn-recenter" class="recenter-btn">🎯</button>
   </div>
 
   <!-- 下部操作バー -->
   <footer class="bottom-bar">
-    <button id="btn-order" class="primary">🧭指示</button>
-    <button id="btn-status" class="gold">📋ステータス</button>
+    <button id="btn-order" class="primary">🧭過ごし方</button>
+    <button id="btn-status" class="gold">📋能力詳細</button>
     <button id="btn-toggle">⏸</button>
     <button class="spd-btn active" data-spd="1">1x</button>
     <button class="spd-btn" data-spd="2">2x</button>
     <button class="spd-btn" data-spd="4">4x</button>
   </footer>
 
-  <!-- ドロワー群 -->
+  <!-- ドロワー：過ごし方 / 方針 -->
   <section class="drawer" id="drawer-order">
     <div class="drawer-head">
-      <span>🧭 主役への指示（行動方針）</span>
+      <span id="ui-order-title">🧭 幼少期の過ごし方を選ぶ</span>
       <button class="close-btn" data-close>✕</button>
     </div>
-    <div class="drawer-note">※マップの陸地をタップすると、その場所へ直接向かわせることもできます</div>
+    <div class="drawer-note" id="ui-order-note">過ごし方によって攻撃・耐性・人望・光闇の傾向が決まります（マップタップで直接移動も可）</div>
     <div class="grid-2" id="ui-order-list"></div>
   </section>
 
+  <!-- ドロワー：詳細ステータス（攻撃3軸・耐性3軸・人間性・チート） -->
   <section class="drawer" id="drawer-status">
     <div class="drawer-head">
       <span>📋 キャラクター詳細ステータス</span>
@@ -110,76 +104,78 @@
     <div id="ui-status-body" class="drawer-body"></div>
   </section>
 
+  <!-- ドロワー：勢力図 -->
   <section class="drawer" id="drawer-power">
     <div class="drawer-head">
-      <span>⚔️ 大陸勢力図・国家戦争・神の法則</span>
+      <span>⚔️ 大陸勢力図・神の法則</span>
       <button class="close-btn" data-close>✕</button>
     </div>
     <div id="ui-power-body" class="drawer-body"></div>
   </section>
 
-  <section class="drawer" id="drawer-story">
-    <div class="drawer-head">
-      <span>📖 ストーリー進行・魂の継承・殿堂</span>
-      <button class="close-btn" data-close>✕</button>
-    </div>
-    <div id="ui-story-body" class="drawer-body"></div>
-  </section>
-
+  <!-- ドロワー：シード設定 -->
   <section class="drawer" id="drawer-seed">
     <div class="drawer-head">
-      <span>🌱 ワールドシード設定・セーブ管理</span>
+      <span>🌱 ワールドシード・セーブ管理</span>
       <button class="close-btn" data-close>✕</button>
     </div>
     <div class="seed-box">
       <div class="seed-current">現在のシード: <b id="ui-seed-val">0</b></div>
       <div class="seed-row">
-        <input type="number" id="input-seed" placeholder="シード値を入力 (例: 123456)">
+        <input type="number" id="input-seed" placeholder="シード値を入力">
         <button id="btn-apply-seed" class="primary">この世界で開始</button>
       </div>
       <div class="grid-2">
         <button id="btn-copy-seed">📋 シードをコピー</button>
         <button id="btn-new-world" class="gold">🎲 ランダム新世界</button>
         <button id="btn-save-now">💾 今すぐ保存</button>
-        <button id="btn-hard-reset" class="danger">🗑️ 継承ごと初期化</button>
+        <button id="btn-hard-reset" class="danger">🗑️ 最初からやり直す</button>
       </div>
     </div>
   </section>
 
+  <!-- ドロワー：年表 -->
   <section class="drawer" id="drawer-log">
     <div class="drawer-head">
-      <span>📜 世界年表・神の法則の記録</span>
+      <span>📜 出来事の記録</span>
       <button class="close-btn" data-close>✕</button>
     </div>
     <div id="ui-log-list" class="log-scroll"></div>
   </section>
 
-  <!-- 寿命到達・世代継承モーダル -->
-  <div class="modal-backdrop hidden" id="modal-reincarnate">
+  <!-- セクション1修了 ＆ チート能力ガチャモーダル -->
+  <div class="modal-backdrop hidden" id="modal-gacha">
     <div class="modal-card">
-      <h2>🌟 伝説の終幕と魂の継承</h2>
-      <div id="ui-legacy-summary" class="legacy-summary"></div>
-      <button id="btn-next-gen" class="gold full-btn">✨ 魂を引き継いで次世代へ転生</button>
+      <h2>✨ 幼少期 修了 ＆ チート覚醒</h2>
+      <div id="ui-child-result" class="legacy-summary"></div>
+      <div class="gacha-box" id="ui-gacha-box">
+        <div class="gacha-rarity" id="ui-gacha-rarity">???</div>
+        <div class="gacha-name" id="ui-gacha-name">運命のチート能力を覚醒させよう</div>
+        <div class="gacha-desc" id="ui-gacha-desc">全60種の中からランダムで授かります</div>
+      </div>
+      <button id="btn-roll-cheat" class="gold full-btn">🎲 チート能力ガチャを回す！</button>
+      <button id="btn-finish-sec1" class="primary full-btn hidden">⚔️ 大人になって旅立つ（Sec2準備）</button>
     </div>
   </div>
 </div>
 <div class="toast" id="ui-toast"></div>
 
-<!-- コア＆スプライト＆データ（?v=3でキャッシュ回避） -->
-<script src="js/kernel.js?v=3"></script>
-<script src="js/sprites.js?v=3"></script>
-<script src="js/data.js?v=3"></script>
+<!-- コア＆スプライト＆データ -->
+<script src="js/kernel.js?v=4"></script>
+<script src="js/sprites.js?v=4"></script>
+<script src="js/data.js?v=4"></script>
 
 <!-- プラグイン群 -->
-<script src="js/plugins/world.js?v=3"></script>
-<script src="js/plugins/sim.js?v=3"></script>
-<script src="js/plugins/dialogue.js?v=3"></script>
-<script src="js/plugins/god.js?v=3"></script>
-<script src="js/plugins/renderer.js?v=3"></script>
-<script src="js/plugins/storage.js?v=3"></script>
-<script src="js/plugins/ui.js?v=3"></script>
+<script src="js/plugins/world.js?v=4"></script>
+<script src="js/plugins/battle.js?v=4"></script>
+<script src="js/plugins/sec1_child.js?v=4"></script>
+<script src="js/plugins/dialogue.js?v=4"></script>
+<script src="js/plugins/god.js?v=4"></script>
+<script src="js/plugins/renderer.js?v=4"></script>
+<script src="js/plugins/storage.js?v=4"></script>
+<script src="js/plugins/ui.js?v=4"></script>
 
 <!-- 起動 -->
-<script src="js/main.js?v=3"></script>
+<script src="js/main.js?v=4"></script>
 </body>
 </html>
