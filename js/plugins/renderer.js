@@ -14,8 +14,9 @@
       let world = null;
       let sim = null;
       let activeBattles = [];
+      let storyMarkers = [];
       let dpr = 1;
-      let zoom = 3; // 町マップの建物と通りが見渡しやすい初期ズーム
+      let zoom = 3;
       let S = 3;
       let camX = 0, camY = 0;
       let followCamera = true;
@@ -68,12 +69,20 @@
         if (!world) return;
         const base = world.getMinimapBase();
         if (base) mx.putImageData(base, 0, 0);
+
+        const sx = 128 / world.W;
+        const sy = 128 / world.H;
+
+        // メイン★（水色）とサブ！（金）をミニマップにも表示
+        for (const mk of storyMarkers) {
+          mx.fillStyle = mk.kind === "main" ? "#55d6ff" : "#ffd400";
+          mx.fillRect(Math.round(mk.x * sx) - 1, Math.round(mk.y * sy) - 1, 3, 3);
+        }
+
         if (sim) {
-          const sx = 128 / world.W;
-          const sy = 128 / world.H;
           for (const h of sim.heroes) {
             if (!h.alive) continue;
-            mx.fillStyle = h.isMain ? "#ffffff" : "#ffd400";
+            mx.fillStyle = h.isMain ? "#ffffff" : "#ff85a2";
             mx.fillRect(Math.round(h.x * sx) - 1, Math.round(h.y * sy) - 1, h.isMain ? 3 : 2, h.isMain ? 3 : 2);
           }
         }
@@ -82,7 +91,7 @@
       function drawStrengthTag(sx, sy, power, isDanger, hp, maxHp, isInBattle) {
         if (zoom < 2) return;
         const tier = window.GAME_UTIL.calcTier(power);
-        ctx.font = `800 ${Math.max(9, 2.3 * S)}px system-ui, sans-serif`;
+        ctx.font = `800 ${Math.max(9, 2.2 * S)}px system-ui, sans-serif`;
         ctx.textAlign = "center";
         const tag = `${isDanger ? "☠" : ""}★${tier}`;
         ctx.fillStyle = "rgba(0,0,0,0.8)";
@@ -97,6 +106,45 @@
           ctx.fillRect(sx - bw / 2, sy + 2 * dpr, bw, bh);
           ctx.fillStyle = pct > 0.45 ? "#4cd97b" : pct > 0.2 ? "#f4c542" : "#ff4a5a";
           ctx.fillRect(sx - bw / 2, sy + 2 * dpr, Math.round(bw * pct), bh);
+        }
+      }
+
+      function drawStoryMarkers(camPxX, camPxY, TS, now) {
+        const bob = Math.sin(now * 0.008) * 3 * dpr;
+        for (const mk of storyMarkers) {
+          const sx = (mk.x * TS + 4) * S - camPxX;
+          const sy = (mk.y * TS - 8) * S - camPxY + bob;
+          ctx.save();
+          if (mk.kind === "main") {
+            ctx.font = `900 ${Math.max(12, 3.4 * S)}px system-ui, sans-serif`;
+            const tw = ctx.measureText(mk.label).width + 12 * dpr;
+            const bh = 18 * dpr;
+            ctx.fillStyle = "#55d6ff";
+            ctx.strokeStyle = "#0a1020";
+            ctx.lineWidth = 2 * dpr;
+            ctx.beginPath();
+            ctx.roundRect(sx - tw / 2, sy - bh, tw, bh, 8 * dpr);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#0a1020";
+            ctx.textAlign = "center";
+            ctx.fillText(mk.label, sx, sy - 4 * dpr);
+          } else {
+            // 金色の丸「！」マーカー
+            const r = Math.max(9, 2.8 * S);
+            ctx.fillStyle = "#ffd400";
+            ctx.strokeStyle = "#1a1204";
+            ctx.lineWidth = 2 * dpr;
+            ctx.beginPath();
+            ctx.arc(sx, sy - r, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = `900 ${Math.max(12, 3.5 * S)}px system-ui, sans-serif`;
+            ctx.fillStyle = "#1a1204";
+            ctx.textAlign = "center";
+            ctx.fillText("！", sx, sy - r + 4 * dpr);
+          }
+          ctx.restore();
         }
       }
 
@@ -155,7 +203,6 @@
             ctx.beginPath();
             ctx.arc(sx, sy, (4 + t * 22) * S, 0, Math.PI * 2);
             ctx.stroke();
-
             ctx.fillStyle = "rgba(255,255,255,0.85)";
             for (let i = 0; i < 8; i++) {
               const a = (Math.PI * 2 * i) / 8;
@@ -163,41 +210,31 @@
               ctx.arc(sx + Math.cos(a) * t * 18 * S, sy + Math.sin(a) * t * 18 * S, (3.2 * (1 - t)) * S, 0, Math.PI * 2);
               ctx.fill();
             }
-
             if (f.sprite && window.SPRITES) {
               const spr = f.sprite.jobId
                 ? window.SPRITES.getJobSprite(f.sprite.jobId)
                 : window.SPRITES.getMonsterSprite(f.sprite.monIdx || 0, f.sprite.rank || 0);
-              const flyX = sx + t * 22 * S;
-              const flyY = sy - Math.sin(t * Math.PI) * 20 * S;
               ctx.save();
-              ctx.translate(flyX, flyY);
+              ctx.translate(sx + t * 22 * S, sy - Math.sin(t * Math.PI) * 20 * S);
               ctx.rotate(t * Math.PI * 3);
               ctx.drawImage(spr, -6 * S, -6 * S, 12 * S, 12 * S);
               ctx.restore();
             }
           } else if (f.type === "clash") {
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 2.5 * dpr;
+            ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5 * dpr;
             ctx.beginPath();
             ctx.moveTo(sx - 7 * S, sy - 6 * S); ctx.lineTo(sx + 7 * S, sy + 6 * S);
             ctx.moveTo(sx + 7 * S, sy - 6 * S); ctx.lineTo(sx - 7 * S, sy + 6 * S);
             ctx.stroke();
           } else if (f.type === "magic" || f.type === "dark") {
-            ctx.strokeStyle = f.color;
-            ctx.lineWidth = 2.5 * dpr;
-            ctx.beginPath();
-            ctx.arc(sx, sy, (4 + t * 16) * S, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.strokeStyle = f.color; ctx.lineWidth = 2.5 * dpr;
+            ctx.beginPath(); ctx.arc(sx, sy, (4 + t * 16) * S, 0, Math.PI * 2); ctx.stroke();
           } else if (f.type === "classup" || f.type === "levelup" || f.type === "heal") {
             ctx.fillStyle = f.type === "heal" ? "rgba(76,217,123,0.42)" : "rgba(255,212,0,0.46)";
             ctx.fillRect(sx - 6 * S, sy - 42 * S, 12 * S, 48 * S);
           } else if (f.type === "meteor" || f.type === "volcano" || f.type === "explosion" || f.type === "ping") {
-            ctx.strokeStyle = f.color;
-            ctx.lineWidth = 3 * dpr;
-            ctx.beginPath();
-            ctx.arc(sx, sy, (4 + t * 26) * S, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.strokeStyle = f.color; ctx.lineWidth = 3 * dpr;
+            ctx.beginPath(); ctx.arc(sx, sy, (4 + t * 26) * S, 0, Math.PI * 2); ctx.stroke();
           }
 
           if (f.text) {
@@ -266,19 +303,18 @@
           const t0 = Math.floor(camX / TS) - 3, t1 = Math.ceil((camX + vw) / TS) + 3;
           const u0 = Math.floor(camY / TS) - 3, u1 = Math.ceil((camY + vh) / TS) + 3;
 
-          // ランドマーク名（町マップではズーム2以上で見やすく表示）
           if (zoom >= (world.isTown ? 2 : 3)) {
-            ctx.font = `800 ${Math.max(10, 2.7 * S)}px system-ui, sans-serif`;
+            ctx.font = `800 ${Math.max(10, 2.5 * S)}px system-ui, sans-serif`;
             ctx.textAlign = "center";
             for (const lm of world.landmarks) {
               if (lm.x < t0 || lm.x > t1 || lm.y < u0 || lm.y > u1) continue;
               const sx = (lm.x * TS + 4) * S - camPxX;
-              const sy = (lm.y * TS - 2) * S - camPxY;
+              const sy = (lm.y * TS + 13) * S - camPxY;
               const tw = ctx.measureText(lm.name).width + 8 * dpr;
-              const th = 14 * dpr;
-              ctx.fillStyle = "rgba(14, 12, 24, 0.78)";
+              const th = 13 * dpr;
+              ctx.fillStyle = "rgba(14, 12, 24, 0.72)";
               ctx.fillRect(sx - tw / 2, sy - th + 3 * dpr, tw, th);
-              ctx.fillStyle = lm.type === "capital" || lm.type === "arena" ? "#ffe478" : (lm.type === "bandit" || lm.type === "pirate") ? "#ff9aa2" : "#e8f2ff";
+              ctx.fillStyle = lm.type === "home" || lm.type === "capital" ? "#ffe478" : (lm.type === "bandit" || lm.type === "pirate") ? "#ff9aa2" : "#e8f2ff";
               ctx.fillText(lm.name, sx, sy);
             }
           }
@@ -290,12 +326,24 @@
             const fightingSet = new Set();
             activeBattles.forEach(bt => { fightingSet.add(bt.a); fightingSet.add(bt.b); });
 
+            // NPC（父・母・先生・トマ・リリィ・師匠ら主要キャラは名前を表示）
             for (const n of sim.npcs) {
               if (n.rx < t0 || n.rx > t1 || n.ry < u0 || n.ry > u1) continue;
-              const spr = SP.getJobSprite(n.jobId, undefined, { ring: SP.MK.neutral });
-              ctx.drawImage(spr, Math.round((n.rx * TS - 2) * S - camPxX), Math.round((n.ry * TS - 2) * S - camPxY), s12, s12);
+              const spr = SP.getJobSprite(n.jobId, undefined, { ring: n.isKey ? "#7de2ff" : SP.MK.neutral });
+              const dx = Math.round((n.rx * TS - 2) * S - camPxX);
+              const dy = Math.round((n.ry * TS - 2) * S - camPxY);
+              ctx.drawImage(spr, dx, dy, s12, s12);
+              if (n.isKey && n.name && zoom >= 3) {
+                ctx.font = `700 ${Math.max(9, 2.2 * S)}px system-ui, sans-serif`;
+                ctx.textAlign = "center";
+                ctx.fillStyle = "rgba(0,0,0,0.8)";
+                ctx.fillText(n.name, dx + s12 / 2 + dpr, dy - 1 * dpr);
+                ctx.fillStyle = "#c8f0ff";
+                ctx.fillText(n.name, dx + s12 / 2, dy - 2 * dpr);
+              }
             }
 
+            // モンスター
             for (const m of sim.monsters) {
               if (!m.alive || m.rx < t0 || m.rx > t1 || m.ry < u0 || m.ry > u1) continue;
               const inB = fightingSet.has(m);
@@ -309,6 +357,7 @@
               drawStrengthTag(dx + (sz * S) / 2, dy - 2 * dpr, m.power, m.power > mainPow * 1.35, m.hp, m.maxHp, inB);
             }
 
+            // メイン1 ＋ ライバル3
             for (const h of sim.heroes) {
               if (h.rx < t0 || h.rx > t1 || h.ry < u0 || h.ry > u1) continue;
               const inB = fightingSet.has(h);
@@ -327,7 +376,7 @@
               if (h.bubble) {
                 const bx = dx + s12 / 2;
                 const by = dy - 12 * dpr;
-                ctx.font = `800 ${Math.max(10, 2.9 * S)}px system-ui, sans-serif`;
+                ctx.font = `800 ${Math.max(10, 2.8 * S)}px system-ui, sans-serif`;
                 const tw = ctx.measureText(h.bubble).width + 10 * dpr;
                 const bh = 16 * dpr;
                 ctx.fillStyle = "rgba(18,16,32,0.92)";
@@ -344,6 +393,7 @@
             }
           }
 
+          drawStoryMarkers(camPxX, camPxY, TS, now);
           drawActiveBattles(camPxX, camPxY, TS, now);
           drawFx(camPxX, camPxY, TS, dt);
 
@@ -406,6 +456,7 @@
       k.on('world:ready', w => { world = w; drawMinimap(); });
       k.on('world:territoryChanged', () => drawMinimap());
       k.on('sim:updated', s => { sim = s; });
+      k.on('story:updated', st => { storyMarkers = st.markers || []; drawMinimap(); });
       k.on('battle:listUpdated', ({ battles }) => { activeBattles = battles || []; });
       k.on('fx:spawn', fx => spawnFx(fx));
       k.on('camera:zoom', ({ delta }) => setZoom(zoom + delta));
