@@ -72,7 +72,7 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
   pointer-events: none;
   z-index: 20;
 }
-.top-row, .power-bar, .roster-bar {
+.top-row, .power-bar, .roster-bar, .quest-bar {
   pointer-events: auto;
   max-width: 680px;
   width: 100%;
@@ -96,7 +96,7 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
 
 .power-bar {
   display: flex;
-  height: 5px;
+  height: 4px;
   border-radius: 99px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.65);
@@ -129,10 +129,48 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
 .ndot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 .tab-act { font-size: 9.5px; color: #d8d4f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* メイン目標ナビバー */
+.quest-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, rgba(46, 36, 86, 0.92), rgba(20, 22, 42, 0.9));
+  border: 1.5px solid rgba(244, 197, 66, 0.65);
+  cursor: pointer;
+  backdrop-filter: blur(5px);
+}
+.quest-bar:active { transform: scale(0.98); }
+.quest-tag {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #1a1204;
+  background: var(--gold);
+  padding: 1px 6px;
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+.quest-txt {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quest-go {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--god);
+  flex-shrink: 0;
+}
+
 /* 1行ティッカー */
 .ticker {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 92px);
+  top: calc(env(safe-area-inset-top, 0px) + 122px);
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 16px);
@@ -140,16 +178,16 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 99px;
-  background: rgba(14, 13, 24, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 11px;
+  background: rgba(14, 13, 24, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 10.5px;
   cursor: pointer;
   z-index: 19;
   backdrop-filter: blur(4px);
 }
-.ticker-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+.ticker-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
 .ticker-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
 
 /* RPGセリフ枠 */
@@ -292,6 +330,17 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
 .mini-stat-box span { display: block; font-size: 9px; color: var(--sub); }
 .mini-stat-box b { font-size: 12px; }
 
+.bond-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.bond-row:last-child { border-bottom: 0; }
+.bond-hearts { color: #ff85a2; font-weight: 800; letter-spacing: 1px; }
+
 /* 光闇ゲージ */
 .align-bar-wrap { margin-top: 6px; }
 .align-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--sub); margin-bottom: 3px; }
@@ -341,29 +390,85 @@ button.active { background: var(--accent); border-color: #bcb2ff; }
 .log-item.god { border-left-color: var(--god); background: rgba(85,214,255,0.14); }
 .log-item.rival { border-left-color: #c58bff; background: rgba(197,139,255,0.14); }
 
-/* チートガチャモーダル */
+/* ストーリー＆サブイベント モーダル */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(6, 5, 14, 0.85);
+  background: rgba(6, 5, 14, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 14px;
   z-index: 60;
 }
 .modal-card {
   width: 100%;
-  max-width: 390px;
+  max-width: 400px;
   background: #1a172e;
   border: 2px solid var(--gold);
   border-radius: 14px;
-  padding: 16px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
 }
 .modal-card h2 { margin: 0; font-size: 16px; color: var(--gold); text-align: center; }
+.ev-header { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--bd); padding-bottom: 7px; }
+.ev-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--gold);
+  color: #1a1204;
+  flex-shrink: 0;
+}
+.ev-tag.sub { background: #55d6ff; color: #0a1420; }
+.ev-title { font-size: 13px; font-weight: 800; color: #fff; }
+
+.ev-stage {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  min-height: 82px;
+}
+.ev-stage canvas {
+  width: 52px;
+  height: 52px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+.ev-dialog-wrap { flex: 1; min-width: 0; }
+.ev-speaker { font-size: 11px; font-weight: 800; color: var(--gold); margin-bottom: 4px; }
+.ev-text { font-size: 12.5px; line-height: 1.55; color: #f4f2fc; }
+.ev-result {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(76, 217, 123, 0.14);
+  border: 1px solid rgba(76, 217, 123, 0.45);
+  font-size: 11.5px;
+  color: #d6ffe4;
+  line-height: 1.45;
+}
+.ev-actions { display: flex; flex-direction: column; gap: 6px; }
+.ev-choice-btn {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  font-size: 12px;
+  background: rgba(54, 48, 92, 0.85);
+  border-color: rgba(160, 145, 255, 0.5);
+}
+.ev-choice-btn small { display: block; font-size: 10px; font-weight: 400; color: #c4bede; margin-top: 2px; }
+
 .legacy-summary { font-size: 12px; line-height: 1.55; color: #e5e0f8; }
 .gacha-box {
   padding: 14px 12px;
