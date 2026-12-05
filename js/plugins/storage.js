@@ -3,10 +3,9 @@
 
   kernel.register('storage', {
     init(k) {
-      const KEY = 'isekai_chronicle_512_v3';
+      const KEY = 'isekai_chronicle_512_v4';
       try {
-        localStorage.removeItem('isekai_chronicle_512_v1');
-        localStorage.removeItem('isekai_chronicle_512_v2');
+        ['v1', 'v2', 'v3'].forEach(v => localStorage.removeItem(`isekai_chronicle_512_${v}`));
       } catch (e) {}
 
       k.on('save:request', (opts = {}) => {
@@ -36,7 +35,7 @@
       k.on('save:clearAll', () => {
         localStorage.removeItem(KEY);
         k.emit('sim:hardReset');
-        k.emit('ui:toast', { message: '最初からやり直しました' });
+        k.emit('ui:toast', { message: '第1幕から新しく始めました' });
       });
     }
   });
