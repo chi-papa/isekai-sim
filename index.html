@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>異世界転生クロニクル 512</title>
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -15,7 +15,7 @@
     <div class="top-row">
       <div class="title-group">
         <span class="sec-badge" id="ui-sec">Sec1 幼少期</span>
-        <span class="date-badge" id="ui-turn">残り12期</span>
+        <span class="date-badge" id="ui-act-num">第1幕 / 7</span>
       </div>
       <div class="top-btns">
         <button id="btn-seed">🌱シード</button>
@@ -27,12 +27,19 @@
 
     <div class="power-bar" id="ui-power-bar"></div>
     <nav class="roster-bar" id="ui-roster-bar"></nav>
+
+    <!-- 1行メイン目標ナビ（タップで目的地へ自動移動） -->
+    <div class="quest-bar" id="ui-quest-bar" title="タップで目的地へ向かう">
+      <span class="quest-tag">★目標</span>
+      <span class="quest-txt" id="ui-quest-txt">王立学校へ初登校しよう</span>
+      <span class="quest-go">向かう▶</span>
+    </div>
   </header>
 
   <!-- 1行イベントティッカー -->
   <div class="ticker" id="btn-log">
     <span class="ticker-dot"></span>
-    <span class="ticker-txt" id="ui-ticker">故郷の町で幼少期が始まりました。過ごし方を選びましょう…</span>
+    <span class="ticker-txt" id="ui-ticker">故郷の町で幼少期が始まりました…</span>
   </div>
 
   <!-- RPG風イベントセリフ枠 -->
@@ -78,27 +85,27 @@
   <!-- 下部操作バー -->
   <footer class="bottom-bar">
     <button id="btn-order" class="primary">🧭過ごし方</button>
-    <button id="btn-status" class="gold">📋能力詳細</button>
+    <button id="btn-status" class="gold">📋能力・絆</button>
     <button id="btn-toggle">⏸</button>
     <button class="spd-btn active" data-spd="1">1x</button>
     <button class="spd-btn" data-spd="2">2x</button>
     <button class="spd-btn" data-spd="4">4x</button>
   </footer>
 
-  <!-- ドロワー：過ごし方 / 方針 -->
+  <!-- ドロワー：過ごし方 -->
   <section class="drawer" id="drawer-order">
     <div class="drawer-head">
       <span id="ui-order-title">🧭 幼少期の過ごし方を選ぶ</span>
       <button class="close-btn" data-close>✕</button>
     </div>
-    <div class="drawer-note" id="ui-order-note">過ごし方によって攻撃・耐性・人望・光闇の傾向が決まります（マップタップで直接移動も可）</div>
+    <div class="drawer-note">※町の施設や金色の「！」を巡りながら自由に育てられます（マップタップ移動も可）</div>
     <div class="grid-2" id="ui-order-list"></div>
   </section>
 
-  <!-- ドロワー：詳細ステータス -->
+  <!-- ドロワー：詳細ステータス＆絆＆イベント記録 -->
   <section class="drawer" id="drawer-status">
     <div class="drawer-head">
-      <span>📋 キャラクター詳細ステータス</span>
+      <span>📋 能力詳細・人間関係（絆）</span>
       <button class="close-btn" data-close>✕</button>
     </div>
     <div id="ui-status-body" class="drawer-body"></div>
@@ -143,40 +150,60 @@
     <div id="ui-log-list" class="log-scroll"></div>
   </section>
 
-  <!-- セクション1修了 ＆ チート能力ガチャモーダル -->
+  <!-- ストーリー＆サブイベント会話モーダル（選択肢対応） -->
+  <div class="modal-backdrop hidden" id="modal-event">
+    <div class="modal-card event-card">
+      <div class="ev-header">
+        <span class="ev-tag" id="ev-tag">メインイベント</span>
+        <span class="ev-title" id="ev-title">タイトル</span>
+      </div>
+      <div class="ev-stage">
+        <canvas id="ev-face" width="12" height="12"></canvas>
+        <div class="ev-dialog-wrap">
+          <div class="ev-speaker" id="ev-speaker">話者</div>
+          <div class="ev-text" id="ev-text">セリフ</div>
+        </div>
+      </div>
+      <div class="ev-result hidden" id="ev-result"></div>
+      <div class="ev-actions" id="ev-actions"></div>
+    </div>
+  </div>
+
+  <!-- 第7幕クライマックス：チート能力覚醒ガチャモーダル -->
   <div class="modal-backdrop hidden" id="modal-gacha">
     <div class="modal-card">
-      <h2>✨ 幼少期 修了 ＆ チート覚醒</h2>
+      <h2>✨ 運命のチート覚醒</h2>
       <div id="ui-child-result" class="legacy-summary"></div>
-      <div class="gacha-box" id="ui-gacha-box">
+      <div class="gacha-box">
         <div class="gacha-rarity" id="ui-gacha-rarity">???</div>
-        <div class="gacha-name" id="ui-gacha-name">運命のチート能力を覚醒させよう</div>
-        <div class="gacha-desc" id="ui-gacha-desc">全60種の中からランダムで授かります</div>
+        <div class="gacha-name" id="ui-gacha-name">秘められたチート能力が目を覚ます…</div>
+        <div class="gacha-desc" id="ui-gacha-desc">全60種の中からランダムで1つ覚醒します</div>
       </div>
-      <button id="btn-roll-cheat" class="gold full-btn">🎲 チート能力ガチャを回す！</button>
-      <button id="btn-finish-sec1" class="primary full-btn hidden">⚔️ 大人になって大陸へ旅立つ</button>
+      <button id="btn-roll-cheat" class="gold full-btn">🎲 チート能力を覚醒させる！</button>
+      <button id="btn-finish-gacha" class="primary full-btn hidden">✨ この力で危機を打ち払う！</button>
     </div>
   </div>
 </div>
 <div class="toast" id="ui-toast"></div>
 
 <!-- コア＆スプライト＆データ -->
-<script src="js/kernel.js?v=5"></script>
-<script src="js/sprites.js?v=5"></script>
-<script src="js/data.js?v=5"></script>
+<script src="js/kernel.js?v=6"></script>
+<script src="js/sprites.js?v=6"></script>
+<script src="js/data.js?v=6"></script>
 
 <!-- プラグイン群 -->
-<script src="js/plugins/town_map.js?v=5"></script>
-<script src="js/plugins/world.js?v=5"></script>
-<script src="js/plugins/battle.js?v=5"></script>
-<script src="js/plugins/sec1_child.js?v=5"></script>
-<script src="js/plugins/dialogue.js?v=5"></script>
-<script src="js/plugins/god.js?v=5"></script>
-<script src="js/plugins/renderer.js?v=5"></script>
-<script src="js/plugins/storage.js?v=5"></script>
-<script src="js/plugins/ui.js?v=5"></script>
+<script src="js/plugins/town_map.js?v=6"></script>
+<script src="js/plugins/world.js?v=6"></script>
+<script src="js/plugins/battle.js?v=6"></script>
+<script src="js/plugins/events_sec1.js?v=6"></script>
+<script src="js/plugins/sec1_child.js?v=6"></script>
+<script src="js/plugins/dialogue.js?v=6"></script>
+<script src="js/plugins/god.js?v=6"></script>
+<script src="js/plugins/renderer.js?v=6"></script>
+<script src="js/plugins/storage.js?v=6"></script>
+<script src="js/plugins/ui.js?v=6"></script>
 
 <!-- 起動 -->
-<script src="js/main.js?v=5"></script>
+<script src="js/main.js?v=6"></script>
 </body>
 </html>
